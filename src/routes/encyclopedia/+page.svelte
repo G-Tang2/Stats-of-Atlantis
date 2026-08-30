@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { browser } from "$app/environment"
-	import { onMount } from "svelte"
-	import EncyclopediaCanvasCard from "$lib/EncyclopediaCanvasCard.svelte"
-	import EncyclopediaFilterControls from "$lib/EncyclopediaFilterControls.svelte"
+	import { browser } from '$app/environment';
+	import { onMount } from 'svelte';
+	import EncyclopediaCanvasCard from '$lib/EncyclopediaCanvasCard.svelte';
+	import EncyclopediaFilterControls from '$lib/EncyclopediaFilterControls.svelte';
 	import {
 		buildEncyclopediaEntries,
 		defaultEncyclopediaFilters,
@@ -10,73 +10,73 @@
 		entryMatchesFilters,
 		sanitizeEncyclopediaFilters,
 		SHOW_NUMBERS_STORAGE_KEY,
-		type EncyclopediaFilters,
-	} from "$lib/encyclopedia"
+		type EncyclopediaFilters
+	} from '$lib/encyclopedia';
 
-	const spellCardImageModules = import.meta.glob(
-		"../../lib/images/spell_cards/*.webp",
-		{ eager: true, import: "default" },
-	) as Record<string, string>
+	const spellCardImageModules = import.meta.glob('../../lib/images/spell_cards/*.webp', {
+		eager: true,
+		import: 'default'
+	}) as Record<string, string>;
 
 	function spellImageSrc(key: string): string {
-		return spellCardImageModules[`../../lib/images/spell_cards/${key}.webp`] ?? ""
+		return spellCardImageModules[`../../lib/images/spell_cards/${key}.webp`] ?? '';
 	}
 
-	const allEntries = buildEncyclopediaEntries()
+	const allEntries = buildEncyclopediaEntries();
 
-	let filters: EncyclopediaFilters = defaultEncyclopediaFilters()
-	let showNumbers = false
-	let detailsEl: HTMLDetailsElement | undefined
-	let filtersHydrated = false
+	let filters: EncyclopediaFilters = defaultEncyclopediaFilters();
+	let showNumbers = false;
+	let detailsEl: HTMLDetailsElement | undefined;
+	let filtersHydrated = false;
 
-	$: filteredEntries = allEntries.filter((e) => entryMatchesFilters(e, filters))
+	$: filteredEntries = allEntries.filter((e) => entryMatchesFilters(e, filters));
 
-function resetFilters() {
-	filters = defaultEncyclopediaFilters()
-}
+	function resetFilters() {
+		filters = defaultEncyclopediaFilters();
+	}
 
 	onMount(() => {
 		if (!browser) {
-			return
+			return;
 		}
 
-		const rawFilters = localStorage.getItem(ENCYCLOPEDIA_FILTERS_STORAGE_KEY)
+		const rawFilters = localStorage.getItem(ENCYCLOPEDIA_FILTERS_STORAGE_KEY);
 		if (rawFilters) {
 			try {
-				const parsed = JSON.parse(rawFilters)
-				const sanitized = sanitizeEncyclopediaFilters(parsed)
+				const parsed = JSON.parse(rawFilters);
+				const sanitized = sanitizeEncyclopediaFilters(parsed);
 				if (sanitized) {
-					filters = sanitized
+					filters = sanitized;
 				}
 			} catch {
 				// Ignore malformed localStorage value.
 			}
 		}
-		filtersHydrated = true
+		filtersHydrated = true;
 
 		const readShowNumbers = () => {
-			showNumbers = localStorage.getItem(SHOW_NUMBERS_STORAGE_KEY) === "true"
-		}
-		readShowNumbers()
-		window.addEventListener("storage", readShowNumbers)
+			showNumbers = localStorage.getItem(SHOW_NUMBERS_STORAGE_KEY) === 'true';
+		};
+		readShowNumbers();
+		window.addEventListener('storage', readShowNumbers);
 
-		const mq = window.matchMedia("(min-width: 1024px)")
+		const mq = window.matchMedia('(min-width: 1024px)');
 		const syncDetails = () => {
 			if (detailsEl) {
-				detailsEl.open = mq.matches
+				detailsEl.open = mq.matches;
 			}
-		}
-		syncDetails()
-		mq.addEventListener("change", syncDetails)
+		};
+		syncDetails();
+		mq.addEventListener('change', syncDetails);
 
 		return () => {
-			window.removeEventListener("storage", readShowNumbers)
-			mq.removeEventListener("change", syncDetails)
-		}
-	})
+			window.removeEventListener('storage', readShowNumbers);
+			mq.removeEventListener('change', syncDetails);
+		};
+	});
 
 	$: if (browser && filtersHydrated) {
-		localStorage.setItem(ENCYCLOPEDIA_FILTERS_STORAGE_KEY, JSON.stringify(filters))
+		localStorage.setItem(ENCYCLOPEDIA_FILTERS_STORAGE_KEY, JSON.stringify(filters));
 	}
 </script>
 
@@ -85,7 +85,9 @@ function resetFilters() {
 	<meta name="description" content="Browse all Guards of Atlantis II hero cards and spell cards." />
 </svelte:head>
 
-<div class="flex flex-col lg:flex-row lg:gap-8 lg:items-start px-3 md:mt-20 mt-16 mb-24 max-w-[1920px] mx-auto">
+<div
+	class="flex flex-col lg:flex-row lg:gap-8 lg:items-start px-3 md:mt-20 mt-16 mb-24 max-w-[1920px] mx-auto"
+>
 	<details
 		bind:this={detailsEl}
 		class="lg:hidden mt-2 mb-4 rounded-lg border border-dark-600 bg-dark-900/90 p-4"
@@ -105,7 +107,7 @@ function resetFilters() {
 			<ul class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3">
 				{#each filteredEntries as entry (entry.id)}
 					<li>
-						{#if entry.kind === "canvas"}
+						{#if entry.kind === 'canvas'}
 							<EncyclopediaCanvasCard
 								heroId={entry.heroId}
 								card={entry.card}

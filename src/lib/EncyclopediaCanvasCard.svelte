@@ -1,75 +1,85 @@
 <script lang="ts">
-	import { Color, Item, Modifier, Type, ValueSign, heroes } from "../states"
-	import { images, importCardImage, preloadImages, updateCanvas } from "../card_painter"
+	import { Color, Item, Modifier, Type, ValueSign, heroes } from '../states';
+	import { images, importCardImage, preloadImages, updateCanvas } from '../card_painter';
 
-	const cardArtModules = import.meta.glob("../lib/images/cards/*/*.webp", {
+	const cardArtModules = import.meta.glob('../lib/images/cards/*/*.webp', {
 		eager: true,
-		import: "default",
-	}) as Record<string, string>
-	import type { HeroCardJson } from "./encyclopedia"
-	import { getBackgroundSlug } from "./encyclopedia"
-	import { onMount } from "svelte"
-	import { browser } from "$app/environment"
-	export let heroId: keyof typeof heroes
-	export let card: HeroCardJson
-	export let extraSlotIndex: number | null
-	export let showNumbers: boolean
+		import: 'default'
+	}) as Record<string, string>;
+	import type { HeroCardJson } from './encyclopedia';
+	import { getBackgroundSlug } from './encyclopedia';
+	import { onMount } from 'svelte';
+	import { browser } from '$app/environment';
+	export let heroId: keyof typeof heroes;
+	export let card: HeroCardJson;
+	export let extraSlotIndex: number | null;
+	export let showNumbers: boolean;
 
-	let root: HTMLDivElement
-	let canvas: HTMLCanvasElement | undefined
-	let visible = false
-	let ctx: CanvasRenderingContext2D | null = null
-	let imagesReady = false
-	let fontsReady = false
-	let bgImage: HTMLImageElement | null = null
-	let loadInFlight = false
+	let root: HTMLDivElement;
+	let canvas: HTMLCanvasElement | undefined;
+	let visible = false;
+	let ctx: CanvasRenderingContext2D | null = null;
+	let imagesReady = false;
+	let fontsReady = false;
+	let bgImage: HTMLImageElement | null = null;
+	let loadInFlight = false;
 
-	const useNewPrinting = true
+	const useNewPrinting = true;
 
-	$: hero = heroes[heroId]
+	$: hero = heroes[heroId];
 
 	function getStatRange(statValue: number | Array<number> | undefined) {
 		if (statValue == null) {
-			return { min: 0, max: 0 }
+			return { min: 0, max: 0 };
 		}
 		if (Array.isArray(statValue)) {
-			return { min: statValue[0], max: statValue[1] }
+			return { min: statValue[0], max: statValue[1] };
 		}
-		return { min: statValue, max: statValue }
+		return { min: statValue, max: statValue };
 	}
 
 	function getPrimaryStat(statIndex: number): number {
-		const { min, max } = getStatRange(hero?.stats?.[statIndex])
-		return useNewPrinting ? min : max
+		const { min, max } = getStatRange(hero?.stats?.[statIndex]);
+		return useNewPrinting ? min : max;
 	}
 
 	async function cropCardBackground(image: HTMLImageElement): Promise<HTMLImageElement> {
-		const sourceWidth = Math.min(744, image.width)
-		const sourceHeight = Math.min(1039, image.height)
-		const sourceX = (image.width - sourceWidth) / 2
-		const sourceY = (image.height - sourceHeight) / 2
+		const sourceWidth = Math.min(744, image.width);
+		const sourceHeight = Math.min(1039, image.height);
+		const sourceX = (image.width - sourceWidth) / 2;
+		const sourceY = (image.height - sourceHeight) / 2;
 
-		const croppedCanvas = document.createElement("canvas")
-		croppedCanvas.width = sourceWidth
-		croppedCanvas.height = sourceHeight
-		const croppedContext = croppedCanvas.getContext("2d")
+		const croppedCanvas = document.createElement('canvas');
+		croppedCanvas.width = sourceWidth;
+		croppedCanvas.height = sourceHeight;
+		const croppedContext = croppedCanvas.getContext('2d');
 		if (croppedContext == null) {
-			return image
+			return image;
 		}
 
-		croppedContext.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, sourceWidth, sourceHeight)
+		croppedContext.drawImage(
+			image,
+			sourceX,
+			sourceY,
+			sourceWidth,
+			sourceHeight,
+			0,
+			0,
+			sourceWidth,
+			sourceHeight
+		);
 
-		const croppedImage = new Image()
-		croppedImage.src = croppedCanvas.toDataURL()
+		const croppedImage = new Image();
+		croppedImage.src = croppedCanvas.toDataURL();
 		return await new Promise((resolve) => {
-			croppedImage.onload = () => resolve(croppedImage)
-			croppedImage.onerror = () => resolve(image)
-		})
+			croppedImage.onload = () => resolve(croppedImage);
+			croppedImage.onerror = () => resolve(image);
+		});
 	}
 
 	function paint(bg: HTMLImageElement) {
 		if (!canvas || !ctx) {
-			return
+			return;
 		}
 		updateCanvas(
 			canvas,
@@ -79,9 +89,9 @@
 			(card.color as Color) ?? Color.GOLD,
 			card.handicapped ?? false,
 			card.extra ?? false,
-			card.name ?? "",
-			card.description ?? "",
-			"i".repeat(card.level ?? 1),
+			card.name ?? '',
+			card.description ?? '',
+			'i'.repeat(card.level ?? 1),
 			(card.item as Item) ?? Item.ATTACK,
 			card.initiative ?? 0,
 			(card.primaryAction as Type) ?? Type.ATTACK,
@@ -103,88 +113,88 @@
 			getPrimaryStat(0),
 			getPrimaryStat(1),
 			getPrimaryStat(2),
-			getPrimaryStat(3),
-		)
+			getPrimaryStat(3)
+		);
 	}
 
 	async function loadBackgroundOnce(): Promise<HTMLImageElement | null> {
-		const slug = getBackgroundSlug(card, extraSlotIndex)
-		const wantedSuffix = `/cards/${String(heroId)}/${slug}.webp`
-		const url = Object.entries(cardArtModules).find(([key]) => key.endsWith(wantedSuffix))?.[1]
-		if (typeof url === "string") {
-			const raw = new Image()
-			raw.src = url
+		const slug = getBackgroundSlug(card, extraSlotIndex);
+		const wantedSuffix = `/cards/${String(heroId)}/${slug}.webp`;
+		const url = Object.entries(cardArtModules).find(([key]) => key.endsWith(wantedSuffix))?.[1];
+		if (typeof url === 'string') {
+			const raw = new Image();
+			raw.src = url;
 			const loaded = await new Promise<boolean>((resolve) => {
-				raw.onload = () => resolve(true)
-				raw.onerror = () => resolve(false)
-			})
+				raw.onload = () => resolve(true);
+				raw.onerror = () => resolve(false);
+			});
 			if (loaded) {
-				return await cropCardBackground(raw)
+				return await cropCardBackground(raw);
 			}
 		}
 
-		await importCardImage(String(heroId), slug)
-		const fallback = images.get(slug)
+		await importCardImage(String(heroId), slug);
+		const fallback = images.get(slug);
 		if (!(fallback instanceof HTMLImageElement)) {
-			return null
+			return null;
 		}
-		return await cropCardBackground(fallback)
+		return await cropCardBackground(fallback);
 	}
 
 	async function ensureReady() {
 		if (!browser || !visible || !imagesReady || !fontsReady || !canvas || bgImage || loadInFlight) {
-			return
+			return;
 		}
 		if (!ctx) {
-			ctx = canvas.getContext("2d")
+			ctx = canvas.getContext('2d');
 		}
 		if (!ctx) {
-			return
+			return;
 		}
-		loadInFlight = true
+		loadInFlight = true;
 		try {
-			bgImage = await loadBackgroundOnce()
+			bgImage = await loadBackgroundOnce();
 		} finally {
-			loadInFlight = false
+			loadInFlight = false;
 		}
 	}
 
 	$: if (browser && visible && imagesReady && fontsReady && canvas) {
-		void ensureReady()
+		void ensureReady();
 	}
 
 	$: if (browser && bgImage && ctx && canvas) {
-		void showNumbers
-		paint(bgImage)
+		void showNumbers;
+		paint(bgImage);
 	}
 
 	onMount(() => {
 		if (!browser) {
-			return
+			return;
 		}
 		void Promise.all([
 			preloadImages(),
 			document.fonts.load('16px "Modesto Poster"'),
-			document.fonts.ready,
+			document.fonts.ready
 		]).then(() => {
-			imagesReady = true
-			fontsReady = true
-		})
+			imagesReady = true;
+			fontsReady = true;
+		});
 
 		const io = new IntersectionObserver(
 			(entries) => {
 				for (const e of entries) {
 					if (e.isIntersecting) {
-						visible = true
-						io.disconnect()
+						visible = true;
+						io.disconnect();
 					}
 				}
 			},
-			{ rootMargin: "240px" },
-		)
-		io.observe(root)
-		return () => io.disconnect()
-	})
+			{ rootMargin: '240px' }
+		);
+		io.observe(root);
+		return () => io.disconnect();
+	});
 </script>
 
 <div
@@ -205,7 +215,7 @@
 
 <style>
 	@font-face {
-		font-family: "Modesto Poster";
-		src: url("./fonts/modesto_poster.woff") format("woff");
+		font-family: 'Modesto Poster';
+		src: url('./fonts/modesto_poster.woff') format('woff');
 	}
 </style>

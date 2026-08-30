@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { tick } from "svelte"
-	import { slide } from "svelte/transition"
-	import { SearchOutline, CloseOutline } from "flowbite-svelte-icons"
-	import rivalsCardsJson from "../../rivals_cards.json"
+	import { tick } from 'svelte';
+	import { slide } from 'svelte/transition';
+	import { SearchOutline, CloseOutline } from 'flowbite-svelte-icons';
+	import rivalsCardsJson from '../../rivals_cards.json';
 	import {
 		RIVALS_CLASSES,
 		RIVALS_RARITIES,
@@ -19,89 +19,98 @@
 		type RivalsCard,
 		type RivalsFilters,
 		type FilterMode,
-		type RivalsType,
-	} from "$lib/rivals"
-	import RivalsCardView from "./RivalsCard.svelte"
+		type RivalsType
+	} from '$lib/rivals';
+	import RivalsCardView from './RivalsCard.svelte';
 
-	const allCards = rivalsCardsJson as RivalsCard[]
+	const allCards = rivalsCardsJson as RivalsCard[];
 
-	const imageModules = import.meta.glob("../../lib/images/rivals_cards/*.png", {
+	const imageModules = import.meta.glob('../../lib/images/rivals_cards/*.png', {
 		eager: true,
-		import: "default",
-	}) as Record<string, string>
+		import: 'default'
+	}) as Record<string, string>;
 
 	function imageSrc(card: RivalsCard): string {
-		return imageModules[`../../lib/images/rivals_cards/${cardImageKey(card)}.png`] ?? ""
+		return imageModules[`../../lib/images/rivals_cards/${cardImageKey(card)}.png`] ?? '';
 	}
 
-	let filters: RivalsFilters = defaultRivalsFilters()
-	let searchOpen = false
-	let searchQuery = ""
-	let selectedCard: RivalsCard | null = null
-	let searchInput: HTMLInputElement | undefined
+	let filters: RivalsFilters = defaultRivalsFilters();
+	let searchOpen = false;
+	let searchQuery = '';
+	let selectedCard: RivalsCard | null = null;
+	let searchInput: HTMLInputElement | undefined;
 
 	$: filteredCards = allCards.filter(
-		(card) => matchesFilters(card, filters) && matchesSearch(card, searchQuery),
-	)
+		(card) => matchesFilters(card, filters) && matchesSearch(card, searchQuery)
+	);
 
 	function selectCard(card: RivalsCard) {
-		selectedCard = selectedCard && cardId(selectedCard) === cardId(card) ? null : card
+		selectedCard = selectedCard && cardId(selectedCard) === cardId(card) ? null : card;
 	}
 
 	function closeSearch() {
-		searchOpen = false
-		searchQuery = ""
+		searchOpen = false;
+		searchQuery = '';
 	}
 
 	async function openSearch() {
-		searchOpen = true
-		await tick()
-		searchInput?.focus()
+		searchOpen = true;
+		await tick();
+		searchInput?.focus();
 	}
 
 	function resetFilters() {
-		filters = defaultRivalsFilters()
+		filters = defaultRivalsFilters();
 	}
 
 	function markerClass(mode: FilterMode): string {
-		if (mode === "include") {
-			return "bg-amber-600 border-amber-500 text-white"
+		if (mode === 'include') {
+			return 'bg-amber-600 border-amber-500 text-white';
 		}
-		if (mode === "exclude") {
-			return "bg-red-700 border-red-500 text-white"
+		if (mode === 'exclude') {
+			return 'bg-red-700 border-red-500 text-white';
 		}
-		return "bg-transparent border-dark-500 text-transparent"
+		return 'bg-transparent border-dark-500 text-transparent';
 	}
 
 	function cycleType(type: RivalsType) {
-		filters.types[type] = nextFilterMode(filters.types[type])
+		filters.types[type] = nextFilterMode(filters.types[type]);
 	}
 
 	function formatRange(range: number[] | undefined): string | null {
 		if (!range || range.length < 2) {
-			return null
+			return null;
 		}
 		if (range[0] === 0 && range[1] >= 99) {
-			return "∞"
+			return '∞';
 		}
 		if (range[1] >= 99) {
-			return `${range[0]}–∞`
+			return `${range[0]}–∞`;
 		}
-		return `${range[0]}–${range[1]}`
+		return `${range[0]}–${range[1]}`;
 	}
 </script>
 
 {#snippet triCheckbox(label: string, value: FilterMode, onToggle: () => void, tree?: string)}
-	<button type="button" on:click={onToggle} class="inline-flex items-center text-left text-sm text-dark-300 hover:text-white">
+	<button
+		type="button"
+		on:click={onToggle}
+		class="inline-flex items-center text-left text-sm text-dark-300 hover:text-white"
+	>
 		{#if tree}
-			<span class="mr-2 shrink-0 text-dark-500 font-mono leading-none select-none" aria-hidden="true">{tree}</span>
+			<span
+				class="mr-2 shrink-0 text-dark-500 font-mono leading-none select-none"
+				aria-hidden="true">{tree}</span
+			>
 		{/if}
-		<span class={`mr-2 inline-flex h-4 w-4 items-center justify-center rounded border ${markerClass(value)}`}>
-			{#if value === "include"}
+		<span
+			class={`mr-2 inline-flex h-4 w-4 items-center justify-center rounded border ${markerClass(value)}`}
+		>
+			{#if value === 'include'}
 				<svg viewBox="0 0 16 16" class="h-3 w-3 fill-current" aria-hidden="true">
 					<path d="M6.2 11.5 2.8 8.1l1.2-1.2 2.2 2.2 5.8-5.8 1.2 1.2z" />
 				</svg>
-			{:else if value === "exclude"}
+			{:else if value === 'exclude'}
 				<svg viewBox="0 0 16 16" class="h-3 w-3 fill-current" aria-hidden="true">
 					<path d="M4 4.9 4.9 4 8 7.1 11.1 4l.9.9L8.9 8l3.1 3.1-.9.9L8 8.9 4.9 12l-.9-.9L7.1 8z" />
 				</svg>
@@ -121,27 +130,60 @@
 					<h2 class="font-semibold text-dark-200 mb-2">Class</h2>
 					<div class="flex flex-col gap-1.5">
 						{#each RIVALS_CLASSES as cls}
-							{@render triCheckbox(formatLabel(cls), filters.classes[cls], () => (filters.classes[cls] = nextFilterMode(filters.classes[cls])))}
+							{@render triCheckbox(
+								formatLabel(cls),
+								filters.classes[cls],
+								() => (filters.classes[cls] = nextFilterMode(filters.classes[cls]))
+							)}
 						{/each}
 					</div>
 
 					<h2 class="font-semibold text-dark-200 mt-5 mb-2">Ashak</h2>
-					{@render triCheckbox("", filters.ashak, () => (filters.ashak = nextFilterMode(filters.ashak)))}
+					{@render triCheckbox(
+						'',
+						filters.ashak,
+						() => (filters.ashak = nextFilterMode(filters.ashak))
+					)}
 				</div>
 
 				<div>
 					<h2 class="font-semibold text-dark-200 mb-2">Type</h2>
 					<div class="flex flex-col gap-1.5">
-						{@render triCheckbox("Attack", filters.types.attack, () => cycleType("attack"))}
-						{@render triCheckbox("Physical", filters.types.physical, () => cycleType("physical"), "├──")}
-						{@render triCheckbox("Psychic", filters.types.psychic, () => cycleType("psychic"), "├──")}
-						{@render triCheckbox("Explosive", filters.types.explosive, () => cycleType("explosive"), "└──")}
-						{@render triCheckbox("Skill", filters.types.skill, () => cycleType("skill"))}
-						{@render triCheckbox("Activable", filters.types.activable, () => cycleType("activable"), "├──")}
-						{@render triCheckbox("Permanent", filters.types.permanent, () => cycleType("permanent"), "└──")}
-						{@render triCheckbox("Defense", filters.types.defense, () => cycleType("defense"))}
-						{@render triCheckbox("Mod", filters.types.mod, () => cycleType("mod"))}
-						{@render triCheckbox("Utility", filters.types.utility, () => cycleType("utility"))}
+						{@render triCheckbox('Attack', filters.types.attack, () => cycleType('attack'))}
+						{@render triCheckbox(
+							'Physical',
+							filters.types.physical,
+							() => cycleType('physical'),
+							'├──'
+						)}
+						{@render triCheckbox(
+							'Psychic',
+							filters.types.psychic,
+							() => cycleType('psychic'),
+							'├──'
+						)}
+						{@render triCheckbox(
+							'Explosive',
+							filters.types.explosive,
+							() => cycleType('explosive'),
+							'└──'
+						)}
+						{@render triCheckbox('Skill', filters.types.skill, () => cycleType('skill'))}
+						{@render triCheckbox(
+							'Activable',
+							filters.types.activable,
+							() => cycleType('activable'),
+							'├──'
+						)}
+						{@render triCheckbox(
+							'Permanent',
+							filters.types.permanent,
+							() => cycleType('permanent'),
+							'└──'
+						)}
+						{@render triCheckbox('Defense', filters.types.defense, () => cycleType('defense'))}
+						{@render triCheckbox('Mod', filters.types.mod, () => cycleType('mod'))}
+						{@render triCheckbox('Utility', filters.types.utility, () => cycleType('utility'))}
 					</div>
 				</div>
 
@@ -149,14 +191,22 @@
 					<h2 class="font-semibold text-dark-200 mb-2">Rarity</h2>
 					<div class="flex flex-col gap-1.5">
 						{#each RIVALS_RARITIES as rarity}
-							{@render triCheckbox(formatLabel(rarity), filters.rarities[rarity], () => (filters.rarities[rarity] = nextFilterMode(filters.rarities[rarity])))}
+							{@render triCheckbox(
+								formatLabel(rarity),
+								filters.rarities[rarity],
+								() => (filters.rarities[rarity] = nextFilterMode(filters.rarities[rarity]))
+							)}
 						{/each}
 					</div>
 
 					<h2 class="font-semibold text-dark-200 mt-5 mb-2">Cost</h2>
 					<div class="flex flex-col gap-1.5">
 						{#each RIVALS_COSTS as cost}
-							{@render triCheckbox(cost === "none" ? "None" : String(cost), filters.costs[cost], () => (filters.costs[cost] = nextFilterMode(filters.costs[cost])))}
+							{@render triCheckbox(
+								cost === 'none' ? 'None' : String(cost),
+								filters.costs[cost],
+								() => (filters.costs[cost] = nextFilterMode(filters.costs[cost]))
+							)}
 						{/each}
 					</div>
 				</div>
@@ -165,7 +215,11 @@
 					<h2 class="font-semibold text-dark-200 mb-2">Traits</h2>
 					<div class="flex flex-col gap-1.5">
 						{#each RIVALS_TRAITS as trait}
-							{@render triCheckbox(formatLabel(trait), filters.traits[trait], () => (filters.traits[trait] = nextFilterMode(filters.traits[trait])))}
+							{@render triCheckbox(
+								formatLabel(trait),
+								filters.traits[trait],
+								() => (filters.traits[trait] = nextFilterMode(filters.traits[trait]))
+							)}
 						{/each}
 					</div>
 				</div>
@@ -286,17 +340,15 @@
 						{#if selectedCard.types.length > 0}
 							<div class="col-span-2">
 								<dt class="text-dark-400">
-									{selectedCard.types.length === 1 ? "Type" : "Types"}
+									{selectedCard.types.length === 1 ? 'Type' : 'Types'}
 								</dt>
-								<dd class="text-white">{selectedCard.types.map(formatLabel).join(", ")}</dd>
+								<dd class="text-white">{selectedCard.types.map(formatLabel).join(', ')}</dd>
 							</div>
 						{/if}
 						<div class="col-span-2">
 							<dt class="text-dark-400">Traits</dt>
 							<dd class="text-white">
-								{selectedCard.traits.length
-									? selectedCard.traits.map(formatLabel).join(", ")
-									: "—"}
+								{selectedCard.traits.length ? selectedCard.traits.map(formatLabel).join(', ') : '—'}
 							</dd>
 						</div>
 					</dl>
@@ -314,7 +366,9 @@
 			No cards match the selected filters.
 		</div>
 	{:else}
-		<ul class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
+		<ul
+			class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4"
+		>
 			{#each filteredCards as card (cardId(card))}
 				<li>
 					<RivalsCardView

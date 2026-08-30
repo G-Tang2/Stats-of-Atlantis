@@ -1,5 +1,5 @@
 <script lang="ts">
-	import RivalsCatalogue from "./RivalsCatalogue.svelte"
+	import RivalsCatalogue from './RivalsCatalogue.svelte';
 </script>
 
 <svelte:head>

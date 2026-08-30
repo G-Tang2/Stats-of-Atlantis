@@ -123,7 +123,7 @@
 								href="/onward"
 								role="menuitem"
 								class="block px-4 py-2 text-sm font-semibold text-dark-400 hover:bg-dark-700 hover:text-white {activeUrl.startsWith(
-									'/onward',
+									'/onward'
 								)
 									? 'text-white bg-dark-700/60'
 									: ''}"
@@ -137,7 +137,7 @@
 								href="/rivals"
 								role="menuitem"
 								class="block px-4 py-2 text-sm font-semibold text-dark-400 hover:bg-dark-700 hover:text-white {activeUrl.startsWith(
-									'/rivals',
+									'/rivals'
 								)
 									? 'text-white bg-dark-700/60'
 									: ''}"
