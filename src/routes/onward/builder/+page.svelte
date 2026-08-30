@@ -1,10 +1,10 @@
 <script lang="ts">
-  import CardBuilder from "./CardBuilder.svelte";
+	import CardBuilder from './CardBuilder.svelte';
 </script>
 
 <svelte:head>
-  <title>Card Builder</title>
-  <meta name="description" content="Onward card builder." />
+	<title>Card Builder</title>
+	<meta name="description" content="Onward card builder." />
 </svelte:head>
 
 <CardBuilder />

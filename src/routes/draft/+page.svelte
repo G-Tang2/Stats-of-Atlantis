@@ -1,397 +1,436 @@
 <script lang="ts">
-	import { browser } from "$app/environment"
-	import { goto } from "$app/navigation"
-	import { page } from "$app/stores"
-	import { onMount } from "svelte"
-	import { Pack, heroes } from "../../states"
+	import { browser } from '$app/environment';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/stores';
+	import { onMount } from 'svelte';
+	import { Pack, heroes } from '../../states';
 
-	import starImage from "$lib/images/star.png"
+	import starImage from '$lib/images/star.png';
 
-	type TeamSize = "2v2" | "3v3" | "4v4" | "5v5"
-	type DraftSystem = "all-random" | "all-pick" | "single-draft" | "random-draft" | "pick-ban"
-	type Team = "red" | "blue"
-	type StartingTeamChoice = Team | "random"
-	type DraftTurnType = "pick" | "ban"
+	type TeamSize = '2v2' | '3v3' | '4v4' | '5v5';
+	type DraftSystem = 'all-random' | 'all-pick' | 'single-draft' | 'random-draft' | 'pick-ban';
+	type Team = 'red' | 'blue';
+	type StartingTeamChoice = Team | 'random';
+	type DraftTurnType = 'pick' | 'ban';
 
 	type DraftConfig = {
-		teamSize: TeamSize
-		draftSystem: DraftSystem
-		startingTeam: StartingTeamChoice
-		enabledStars: number[]
-		enabledPacks: Pack[]
-		enabledHeroes: Record<string, boolean>
-	}
+		teamSize: TeamSize;
+		draftSystem: DraftSystem;
+		startingTeam: StartingTeamChoice;
+		enabledStars: number[];
+		enabledPacks: Pack[];
+		enabledHeroes: Record<string, boolean>;
+	};
 
 	type DraftTurn = {
-		team: Team
-		type: DraftTurnType
-	}
+		team: Team;
+		type: DraftTurnType;
+	};
 
 	type DraftSession = {
-		mode: DraftSystem
-		players: number
-		playersPerTeam: number
-		startingTeam: Team
-		availableHeroIds: string[]
-		pickedRed: string[]
-		pickedBlue: string[]
-		bannedHeroIds: string[]
-		turnIndex: number
-		singleChoices: string[]
-		singleOfferedHeroIds: string[]
-		singleRevealPending: boolean
-	}
+		mode: DraftSystem;
+		players: number;
+		playersPerTeam: number;
+		startingTeam: Team;
+		availableHeroIds: string[];
+		pickedRed: string[];
+		pickedBlue: string[];
+		bannedHeroIds: string[];
+		turnIndex: number;
+		singleChoices: string[];
+		singleOfferedHeroIds: string[];
+		singleRevealPending: boolean;
+	};
 
 	type ShareState = {
-		v: 1
-		config: DraftConfig
-		session: DraftSession
-	}
+		v: 1;
+		config: DraftConfig;
+		session: DraftSession;
+	};
 
-	const DRAFT_PAGE_STORAGE_KEY = "goa-draft-page-state"
-	const PACK_ORDER: Pack[] = [Pack.BASE, Pack.DEVOTED, Pack.RENOWNED, Pack.DEFIANT, Pack.ARCANE, Pack.WAYWARD]
+	const DRAFT_PAGE_STORAGE_KEY = 'goa-draft-page-state';
+	const PACK_ORDER: Pack[] = [
+		Pack.BASE,
+		Pack.DEVOTED,
+		Pack.RENOWNED,
+		Pack.DEFIANT,
+		Pack.ARCANE,
+		Pack.WAYWARD
+	];
 	const TEAM_SIZE_PLAYERS: Record<TeamSize, number> = {
-		"2v2": 4,
-		"3v3": 6,
-		"4v4": 8,
-		"5v5": 10,
-	}
-	const TEAM_SIZE_ORDER: TeamSize[] = ["2v2", "3v3", "4v4", "5v5"]
-	const STARTING_TEAM_ORDER: StartingTeamChoice[] = ["red", "blue", "random"]
+		'2v2': 4,
+		'3v3': 6,
+		'4v4': 8,
+		'5v5': 10
+	};
+	const TEAM_SIZE_ORDER: TeamSize[] = ['2v2', '3v3', '4v4', '5v5'];
+	const STARTING_TEAM_ORDER: StartingTeamChoice[] = ['red', 'blue', 'random'];
 	const STARTING_TEAM_LABELS: Record<StartingTeamChoice, string> = {
-		red: "Red",
-		blue: "Blue",
-		random: "Random",
-	}
-	const DRAFT_SYSTEM_ORDER: DraftSystem[] = ["all-random", "all-pick", "single-draft", "random-draft", "pick-ban"]
+		red: 'Red',
+		blue: 'Blue',
+		random: 'Random'
+	};
+	const DRAFT_SYSTEM_ORDER: DraftSystem[] = [
+		'all-random',
+		'all-pick',
+		'single-draft',
+		'random-draft',
+		'pick-ban'
+	];
 	const DRAFT_SYSTEM_LABELS: Record<DraftSystem, string> = {
-		"all-random": "All Random",
-		"all-pick": "All Pick",
-		"single-draft": "Single Draft",
-		"random-draft": "Random Draft",
-		"pick-ban": "Pick and Ban",
-	}
-	const emptyImage = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
-	const logoImageModules = import.meta.glob("../../lib/images/logos/*.png", {
+		'all-random': 'All Random',
+		'all-pick': 'All Pick',
+		'single-draft': 'Single Draft',
+		'random-draft': 'Random Draft',
+		'pick-ban': 'Pick and Ban'
+	};
+	const emptyImage = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
+	const logoImageModules = import.meta.glob('../../lib/images/logos/*.png', {
 		eager: true,
-		import: "default",
-	}) as Record<string, string>
+		import: 'default'
+	}) as Record<string, string>;
 
-	const allHeroIds = (Object.keys(heroes) as Array<keyof typeof heroes>).map(String)
+	const allHeroIds = (Object.keys(heroes) as Array<keyof typeof heroes>).map(String);
 	const heroesSorted = [...allHeroIds].sort((a, b) => {
-		const starsDiff = heroes[a as keyof typeof heroes].stars - heroes[b as keyof typeof heroes].stars
+		const starsDiff =
+			heroes[a as keyof typeof heroes].stars - heroes[b as keyof typeof heroes].stars;
 		if (starsDiff !== 0) {
-			return starsDiff
+			return starsDiff;
 		}
-		return heroes[a as keyof typeof heroes].name.localeCompare(heroes[b as keyof typeof heroes].name)
-	})
+		return heroes[a as keyof typeof heroes].name.localeCompare(
+			heroes[b as keyof typeof heroes].name
+		);
+	});
 
 	const defaultConfig = (): DraftConfig => ({
-		teamSize: "2v2",
-		draftSystem: "pick-ban",
-		startingTeam: "random",
+		teamSize: '2v2',
+		draftSystem: 'pick-ban',
+		startingTeam: 'random',
 		enabledStars: [1, 2, 3, 4],
 		enabledPacks: [...PACK_ORDER],
-		enabledHeroes: Object.fromEntries(allHeroIds.map((heroId) => [heroId, true])),
-	})
+		enabledHeroes: Object.fromEntries(allHeroIds.map((heroId) => [heroId, true]))
+	});
 
-	let hydrated = false
-	let setupConfig: DraftConfig = defaultConfig()
-	let currentScreen: "setup" | "draft" = "setup"
-	let session: DraftSession | null = null
-	let availableHeroTextColors: Record<string, string> = {}
+	let hydrated = false;
+	let setupConfig: DraftConfig = defaultConfig();
+	let currentScreen: 'setup' | 'draft' = 'setup';
+	let session: DraftSession | null = null;
+	let availableHeroTextColors: Record<string, string> = {};
 
-	$: selectedPackSet = new Set(setupConfig.enabledPacks)
-	$: selectedStarSet = new Set(setupConfig.enabledStars)
-	$: players = TEAM_SIZE_PLAYERS[setupConfig.teamSize]
+	$: selectedPackSet = new Set(setupConfig.enabledPacks);
+	$: selectedStarSet = new Set(setupConfig.enabledStars);
+	$: players = TEAM_SIZE_PLAYERS[setupConfig.teamSize];
 	$: configurableHeroIds = heroesSorted.filter((heroId) => {
-		const hero = heroes[heroId as keyof typeof heroes]
-		return selectedPackSet.has(hero.pack) && selectedStarSet.has(hero.stars)
-	})
+		const hero = heroes[heroId as keyof typeof heroes];
+		return selectedPackSet.has(hero.pack) && selectedStarSet.has(hero.stars);
+	});
 	$: eligibleHeroIds = heroesSorted.filter((heroId) => {
-		const hero = heroes[heroId as keyof typeof heroes]
-		return selectedPackSet.has(hero.pack) && selectedStarSet.has(hero.stars) && setupConfig.enabledHeroes[heroId] !== false
-	})
-	$: requiredHeroes = getRequiredHeroes(setupConfig.draftSystem, players)
-	$: startDisabled = eligibleHeroIds.length < requiredHeroes
-	$: missingHeroesCount = Math.max(requiredHeroes - eligibleHeroIds.length, 0)
+		const hero = heroes[heroId as keyof typeof heroes];
+		return (
+			selectedPackSet.has(hero.pack) &&
+			selectedStarSet.has(hero.stars) &&
+			setupConfig.enabledHeroes[heroId] !== false
+		);
+	});
+	$: requiredHeroes = getRequiredHeroes(setupConfig.draftSystem, players);
+	$: startDisabled = eligibleHeroIds.length < requiredHeroes;
+	$: missingHeroesCount = Math.max(requiredHeroes - eligibleHeroIds.length, 0);
 
-	$: promptText = getPromptText(session)
-	$: currentTurn = getCurrentTurn(session)
-	$: availableHeroTextColors = buildAvailableHeroTextColors(session)
+	$: promptText = getPromptText(session);
+	$: currentTurn = getCurrentTurn(session);
+	$: availableHeroTextColors = buildAvailableHeroTextColors(session);
 
 	$: if (browser && hydrated) {
-		localStorage.setItem(DRAFT_PAGE_STORAGE_KEY, JSON.stringify(setupConfig))
+		localStorage.setItem(DRAFT_PAGE_STORAGE_KEY, JSON.stringify(setupConfig));
 	}
 
 	$: if (browser && hydrated) {
-		syncShareParam(currentScreen, session, setupConfig, $page.url)
+		syncShareParam(currentScreen, session, setupConfig, $page.url);
 	}
 
 	onMount(() => {
-		const localConfig = readStoredConfig()
+		const localConfig = readStoredConfig();
 		if (localConfig != null) {
-			setupConfig = localConfig
+			setupConfig = localConfig;
 		}
 
-		const shareParam = new URLSearchParams(window.location.search).get("draft")
+		const shareParam = new URLSearchParams(window.location.search).get('draft');
 		if (shareParam != null) {
-			const decoded = decodeShareState(shareParam)
+			const decoded = decodeShareState(shareParam);
 			if (decoded != null) {
-				setupConfig = decoded.config
-				session = decoded.session
-				currentScreen = "draft"
+				setupConfig = decoded.config;
+				session = decoded.session;
+				currentScreen = 'draft';
 			}
 		}
 
-		hydrated = true
-	})
+		hydrated = true;
+	});
 
 	function getLogoImage(heroId: string) {
-		return logoImageModules[`../../lib/images/logos/${heroId}.png`] ?? emptyImage
+		return logoImageModules[`../../lib/images/logos/${heroId}.png`] ?? emptyImage;
 	}
 
 	function getPackLabel(pack: Pack) {
-		return `${pack.charAt(0)}${pack.slice(1).toLowerCase()}`
+		return `${pack.charAt(0)}${pack.slice(1).toLowerCase()}`;
 	}
 
 	function readStoredConfig(): DraftConfig | null {
 		if (!browser) {
-			return null
+			return null;
 		}
-		const raw = localStorage.getItem(DRAFT_PAGE_STORAGE_KEY)
+		const raw = localStorage.getItem(DRAFT_PAGE_STORAGE_KEY);
 		if (!raw) {
-			return null
+			return null;
 		}
 		try {
-			const parsed = JSON.parse(raw) as Partial<DraftConfig>
-			return sanitizeConfig(parsed)
+			const parsed = JSON.parse(raw) as Partial<DraftConfig>;
+			return sanitizeConfig(parsed);
 		} catch {
-			return null
+			return null;
 		}
 	}
 
 	function sanitizeConfig(raw: Partial<DraftConfig>): DraftConfig {
-		const next = defaultConfig()
+		const next = defaultConfig();
 		if (raw.teamSize && TEAM_SIZE_ORDER.includes(raw.teamSize)) {
-			next.teamSize = raw.teamSize
+			next.teamSize = raw.teamSize;
 		}
 		if (raw.draftSystem && DRAFT_SYSTEM_ORDER.includes(raw.draftSystem)) {
-			next.draftSystem = raw.draftSystem
+			next.draftSystem = raw.draftSystem;
 		}
 		if (raw.startingTeam && STARTING_TEAM_ORDER.includes(raw.startingTeam)) {
-			next.startingTeam = raw.startingTeam
+			next.startingTeam = raw.startingTeam;
 		}
 
 		if (Array.isArray(raw.enabledStars)) {
-			const stars = raw.enabledStars.filter((star) => [1, 2, 3, 4].includes(star))
-			next.enabledStars = stars.length > 0 ? [...new Set(stars)] : [1, 2, 3, 4]
+			const stars = raw.enabledStars.filter((star) => [1, 2, 3, 4].includes(star));
+			next.enabledStars = stars.length > 0 ? [...new Set(stars)] : [1, 2, 3, 4];
 		}
 		if (Array.isArray(raw.enabledPacks)) {
-			const packs = raw.enabledPacks.filter((pack) => PACK_ORDER.includes(pack))
-			next.enabledPacks = packs.length > 0 ? [...new Set(packs)] : [...PACK_ORDER]
+			const packs = raw.enabledPacks.filter((pack) => PACK_ORDER.includes(pack));
+			next.enabledPacks = packs.length > 0 ? [...new Set(packs)] : [...PACK_ORDER];
 		}
-		if (raw.enabledHeroes != null && typeof raw.enabledHeroes === "object") {
-			const sanitized: Record<string, boolean> = {}
+		if (raw.enabledHeroes != null && typeof raw.enabledHeroes === 'object') {
+			const sanitized: Record<string, boolean> = {};
 			for (const heroId of allHeroIds) {
-				const value = raw.enabledHeroes[heroId]
-				sanitized[heroId] = typeof value === "boolean" ? value : true
+				const value = raw.enabledHeroes[heroId];
+				sanitized[heroId] = typeof value === 'boolean' ? value : true;
 			}
-			next.enabledHeroes = sanitized
+			next.enabledHeroes = sanitized;
 		}
-		return next
+		return next;
 	}
 
 	function sanitizeHeroIds(ids: unknown): string[] {
 		if (!Array.isArray(ids)) {
-			return []
+			return [];
 		}
-		const deduped = ids.filter((value): value is string => typeof value === "string" && allHeroIds.includes(value))
-		return [...new Set(deduped)]
+		const deduped = ids.filter(
+			(value): value is string => typeof value === 'string' && allHeroIds.includes(value)
+		);
+		return [...new Set(deduped)];
 	}
 
 	function sanitizeSession(raw: unknown): DraftSession | null {
-		if (raw == null || typeof raw !== "object") {
-			return null
+		if (raw == null || typeof raw !== 'object') {
+			return null;
 		}
-		const source = raw as Partial<DraftSession>
+		const source = raw as Partial<DraftSession>;
 		if (!source.mode || !DRAFT_SYSTEM_ORDER.includes(source.mode)) {
-			return null
+			return null;
 		}
-		const players = typeof source.players === "number" && source.players > 0 ? source.players : 4
-		const playersPerTeam = Math.floor(players / 2)
+		const players = typeof source.players === 'number' && source.players > 0 ? source.players : 4;
+		const playersPerTeam = Math.floor(players / 2);
 		return {
 			mode: source.mode,
 			players,
 			playersPerTeam,
-			startingTeam: source.startingTeam === "blue" ? "blue" : "red",
+			startingTeam: source.startingTeam === 'blue' ? 'blue' : 'red',
 			availableHeroIds: sanitizeHeroIds(source.availableHeroIds),
 			pickedRed: sanitizeHeroIds(source.pickedRed).slice(0, playersPerTeam),
 			pickedBlue: sanitizeHeroIds(source.pickedBlue).slice(0, playersPerTeam),
 			bannedHeroIds: sanitizeHeroIds(source.bannedHeroIds),
-			turnIndex: typeof source.turnIndex === "number" && source.turnIndex >= 0 ? source.turnIndex : 0,
+			turnIndex:
+				typeof source.turnIndex === 'number' && source.turnIndex >= 0 ? source.turnIndex : 0,
 			singleChoices: sanitizeHeroIds(source.singleChoices),
 			singleOfferedHeroIds:
-				sanitizeHeroIds((source as Partial<DraftSession> & { singleOfferedHeroIds?: unknown }).singleOfferedHeroIds).length > 0
-					? sanitizeHeroIds((source as Partial<DraftSession> & { singleOfferedHeroIds?: unknown }).singleOfferedHeroIds)
+				sanitizeHeroIds(
+					(source as Partial<DraftSession> & { singleOfferedHeroIds?: unknown })
+						.singleOfferedHeroIds
+				).length > 0
+					? sanitizeHeroIds(
+							(source as Partial<DraftSession> & { singleOfferedHeroIds?: unknown })
+								.singleOfferedHeroIds
+						)
 					: sanitizeHeroIds(source.singleChoices),
-			singleRevealPending: source.singleRevealPending === true,
-		}
+			singleRevealPending: source.singleRevealPending === true
+		};
 	}
 
 	function decodeShareState(encoded: string): ShareState | null {
 		if (!browser) {
-			return null
+			return null;
 		}
 		try {
-			const payload = decodeBase64Url(encoded)
-			const parsed = JSON.parse(payload) as Partial<ShareState>
+			const payload = decodeBase64Url(encoded);
+			const parsed = JSON.parse(payload) as Partial<ShareState>;
 			if (parsed.v !== 1) {
-				return null
+				return null;
 			}
-			const config = sanitizeConfig(parsed.config ?? {})
-			const decodedSession = sanitizeSession(parsed.session)
+			const config = sanitizeConfig(parsed.config ?? {});
+			const decodedSession = sanitizeSession(parsed.session);
 			if (decodedSession == null) {
-				return null
+				return null;
 			}
 			return {
 				v: 1,
 				config,
-				session: decodedSession,
-			}
+				session: decodedSession
+			};
 		} catch {
-			return null
+			return null;
 		}
 	}
 
 	function encodeShareState(state: ShareState): string {
-		return encodeBase64Url(JSON.stringify(state))
+		return encodeBase64Url(JSON.stringify(state));
 	}
 
 	function encodeBase64Url(value: string): string {
-		const bytes = new TextEncoder().encode(value)
-		let binary = ""
+		const bytes = new TextEncoder().encode(value);
+		let binary = '';
 		for (const byte of bytes) {
-			binary += String.fromCharCode(byte)
+			binary += String.fromCharCode(byte);
 		}
-		return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "")
+		return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 	}
 
 	function decodeBase64Url(value: string): string {
-		const normalized = value.replace(/-/g, "+").replace(/_/g, "/")
-		const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")
-		const binary = atob(padded)
-		const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))
-		return new TextDecoder().decode(bytes)
+		const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+		const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
+		const binary = atob(padded);
+		const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+		return new TextDecoder().decode(bytes);
 	}
 
 	function getRequiredHeroes(mode: DraftSystem, totalPlayers: number) {
-		if (mode === "single-draft") {
-			return totalPlayers * 3
+		if (mode === 'single-draft') {
+			return totalPlayers * 3;
 		}
-		if (mode === "random-draft") {
-			return totalPlayers + 2
+		if (mode === 'random-draft') {
+			return totalPlayers + 2;
 		}
-		if (mode === "pick-ban") {
-			return totalPlayers * 2
+		if (mode === 'pick-ban') {
+			return totalPlayers * 2;
 		}
-		return totalPlayers
+		return totalPlayers;
 	}
 
 	function updateConfig<K extends keyof DraftConfig>(key: K, value: DraftConfig[K]) {
-		setupConfig = { ...setupConfig, [key]: value }
+		setupConfig = { ...setupConfig, [key]: value };
 	}
 
 	function togglePack(pack: Pack) {
-		const hasPack = setupConfig.enabledPacks.includes(pack)
+		const hasPack = setupConfig.enabledPacks.includes(pack);
 		if (hasPack && setupConfig.enabledPacks.length === 1) {
-			return
+			return;
 		}
 		updateConfig(
-			"enabledPacks",
-			hasPack ? setupConfig.enabledPacks.filter((item) => item !== pack) : [...setupConfig.enabledPacks, pack],
-		)
+			'enabledPacks',
+			hasPack
+				? setupConfig.enabledPacks.filter((item) => item !== pack)
+				: [...setupConfig.enabledPacks, pack]
+		);
 	}
 
 	function toggleStar(star: number) {
-		const hasStar = setupConfig.enabledStars.includes(star)
+		const hasStar = setupConfig.enabledStars.includes(star);
 		if (hasStar && setupConfig.enabledStars.length === 1) {
-			return
+			return;
 		}
 		updateConfig(
-			"enabledStars",
-			hasStar ? setupConfig.enabledStars.filter((value) => value !== star) : [...setupConfig.enabledStars, star].sort(),
-		)
+			'enabledStars',
+			hasStar
+				? setupConfig.enabledStars.filter((value) => value !== star)
+				: [...setupConfig.enabledStars, star].sort()
+		);
 	}
 
 	function toggleHeroEnabled(heroId: string) {
-		const next = { ...setupConfig.enabledHeroes }
-		next[heroId] = !(setupConfig.enabledHeroes[heroId] !== false)
-		updateConfig("enabledHeroes", next)
+		const next = { ...setupConfig.enabledHeroes };
+		next[heroId] = !(setupConfig.enabledHeroes[heroId] !== false);
+		updateConfig('enabledHeroes', next);
 	}
 
 	function shuffle<T>(list: T[]): T[] {
-		const out = [...list]
+		const out = [...list];
 		for (let i = out.length - 1; i > 0; i -= 1) {
-			const j = Math.floor(Math.random() * (i + 1))
-			;[out[i], out[j]] = [out[j], out[i]]
+			const j = Math.floor(Math.random() * (i + 1));
+			[out[i], out[j]] = [out[j], out[i]];
 		}
-		return out
+		return out;
 	}
 
 	function getPickBanTurnOrder(totalPlayers: number, startingTeam: Team): DraftTurn[] {
 		const fullSequence: DraftTurn[] = [
-			{ team: "red", type: "ban" },
-			{ team: "blue", type: "ban" },
-			{ team: "red", type: "pick" },
-			{ team: "blue", type: "pick" },
-			{ team: "blue", type: "ban" },
-			{ team: "red", type: "ban" },
-			{ team: "blue", type: "pick" },
-			{ team: "red", type: "pick" },
-			{ team: "red", type: "ban" },
-			{ team: "blue", type: "ban" },
-			{ team: "blue", type: "pick" },
-			{ team: "red", type: "pick" },
-			{ team: "blue", type: "ban" },
-			{ team: "red", type: "ban" },
-			{ team: "red", type: "pick" },
-			{ team: "blue", type: "pick" },
-			{ team: "blue", type: "ban" },
-			{ team: "red", type: "ban" },
-			{ team: "blue", type: "pick" },
-			{ team: "red", type: "pick" },
-		]
-		const order = fullSequence.slice(0, totalPlayers * 2)
-		if (startingTeam === "red") {
-			return order
+			{ team: 'red', type: 'ban' },
+			{ team: 'blue', type: 'ban' },
+			{ team: 'red', type: 'pick' },
+			{ team: 'blue', type: 'pick' },
+			{ team: 'blue', type: 'ban' },
+			{ team: 'red', type: 'ban' },
+			{ team: 'blue', type: 'pick' },
+			{ team: 'red', type: 'pick' },
+			{ team: 'red', type: 'ban' },
+			{ team: 'blue', type: 'ban' },
+			{ team: 'blue', type: 'pick' },
+			{ team: 'red', type: 'pick' },
+			{ team: 'blue', type: 'ban' },
+			{ team: 'red', type: 'ban' },
+			{ team: 'red', type: 'pick' },
+			{ team: 'blue', type: 'pick' },
+			{ team: 'blue', type: 'ban' },
+			{ team: 'red', type: 'ban' },
+			{ team: 'blue', type: 'pick' },
+			{ team: 'red', type: 'pick' }
+		];
+		const order = fullSequence.slice(0, totalPlayers * 2);
+		if (startingTeam === 'red') {
+			return order;
 		}
 		return order.map((turn) => ({
 			...turn,
-			team: turn.team === "red" ? "blue" : "red",
-		}))
+			team: turn.team === 'red' ? 'blue' : 'red'
+		}));
 	}
 
 	function remainingHeroesForSession(draftSession: DraftSession): string[] {
-		const blocked = new Set([...draftSession.pickedRed, ...draftSession.pickedBlue, ...draftSession.bannedHeroIds])
-		return draftSession.availableHeroIds.filter((heroId) => !blocked.has(heroId))
+		const blocked = new Set([
+			...draftSession.pickedRed,
+			...draftSession.pickedBlue,
+			...draftSession.bannedHeroIds
+		]);
+		return draftSession.availableHeroIds.filter((heroId) => !blocked.has(heroId));
 	}
 
 	function initializeSession(): DraftSession | null {
-		const activePlayers = TEAM_SIZE_PLAYERS[setupConfig.teamSize]
-		const perTeam = activePlayers / 2
-		const eligible = [...eligibleHeroIds]
+		const activePlayers = TEAM_SIZE_PLAYERS[setupConfig.teamSize];
+		const perTeam = activePlayers / 2;
+		const eligible = [...eligibleHeroIds];
 		const resolvedStartingTeam: Team =
-			setupConfig.startingTeam === "random"
-				? (Math.random() < 0.5 ? "red" : "blue")
-				: setupConfig.startingTeam
+			setupConfig.startingTeam === 'random'
+				? Math.random() < 0.5
+					? 'red'
+					: 'blue'
+				: setupConfig.startingTeam;
 
 		if (eligible.length < getRequiredHeroes(setupConfig.draftSystem, activePlayers)) {
-			return null
+			return null;
 		}
 
-		if (setupConfig.draftSystem === "all-random") {
-			const rolled = shuffle(eligible).slice(0, activePlayers)
+		if (setupConfig.draftSystem === 'all-random') {
+			const rolled = shuffle(eligible).slice(0, activePlayers);
 			return {
 				mode: setupConfig.draftSystem,
 				players: activePlayers,
@@ -399,23 +438,23 @@
 				startingTeam: resolvedStartingTeam,
 				availableHeroIds: eligible,
 				pickedRed:
-					resolvedStartingTeam === "red"
+					resolvedStartingTeam === 'red'
 						? rolled.slice(0, perTeam)
 						: rolled.slice(perTeam, activePlayers),
 				pickedBlue:
-					resolvedStartingTeam === "blue"
+					resolvedStartingTeam === 'blue'
 						? rolled.slice(0, perTeam)
 						: rolled.slice(perTeam, activePlayers),
 				bannedHeroIds: [],
 				turnIndex: activePlayers,
 				singleChoices: [],
 				singleOfferedHeroIds: [],
-				singleRevealPending: false,
-			}
+				singleRevealPending: false
+			};
 		}
 
-		if (setupConfig.draftSystem === "random-draft") {
-			const pool = shuffle(eligible).slice(0, activePlayers + 2)
+		if (setupConfig.draftSystem === 'random-draft') {
+			const pool = shuffle(eligible).slice(0, activePlayers + 2);
 			return {
 				mode: setupConfig.draftSystem,
 				players: activePlayers,
@@ -428,12 +467,12 @@
 				turnIndex: 0,
 				singleChoices: [],
 				singleOfferedHeroIds: [],
-				singleRevealPending: false,
-			}
+				singleRevealPending: false
+			};
 		}
 
-		if (setupConfig.draftSystem === "single-draft") {
-			const initialChoices = shuffle(eligible).slice(0, 3)
+		if (setupConfig.draftSystem === 'single-draft') {
+			const initialChoices = shuffle(eligible).slice(0, 3);
 			return {
 				mode: setupConfig.draftSystem,
 				players: activePlayers,
@@ -446,8 +485,8 @@
 				turnIndex: 0,
 				singleChoices: initialChoices,
 				singleOfferedHeroIds: [...initialChoices],
-				singleRevealPending: true,
-			}
+				singleRevealPending: true
+			};
 		}
 
 		return {
@@ -462,189 +501,201 @@
 			turnIndex: 0,
 			singleChoices: [],
 			singleOfferedHeroIds: [],
-			singleRevealPending: false,
-		}
+			singleRevealPending: false
+		};
 	}
 
 	function startDraft() {
-		const started = initializeSession()
+		const started = initializeSession();
 		if (started == null) {
-			return
+			return;
 		}
-		session = started
-		currentScreen = "draft"
+		session = started;
+		currentScreen = 'draft';
 	}
 
 	function resetDraft() {
-		currentScreen = "setup"
-		session = null
+		currentScreen = 'setup';
+		session = null;
 	}
 
 	function getCurrentTurn(draftSession: DraftSession | null): DraftTurn | null {
 		if (draftSession == null) {
-			return null
+			return null;
 		}
-		if (draftSession.mode !== "pick-ban") {
+		if (draftSession.mode !== 'pick-ban') {
 			if (draftSession.pickedRed.length + draftSession.pickedBlue.length >= draftSession.players) {
-				return null
+				return null;
 			}
-			return { team: draftSession.turnIndex % 2 === 0 ? draftSession.startingTeam : draftSession.startingTeam === "red" ? "blue" : "red", type: "pick" }
+			return {
+				team:
+					draftSession.turnIndex % 2 === 0
+						? draftSession.startingTeam
+						: draftSession.startingTeam === 'red'
+							? 'blue'
+							: 'red',
+				type: 'pick'
+			};
 		}
-		const order = getPickBanTurnOrder(draftSession.players, draftSession.startingTeam)
-		return order[draftSession.turnIndex] ?? null
+		const order = getPickBanTurnOrder(draftSession.players, draftSession.startingTeam);
+		return order[draftSession.turnIndex] ?? null;
 	}
 
 	function getPromptText(draftSession: DraftSession | null): string {
-		const turn = getCurrentTurn(draftSession)
+		const turn = getCurrentTurn(draftSession);
 		if (turn == null) {
-			return ""
+			return '';
 		}
-		const teamLabel = turn.team === "red" ? "Red" : "Blue"
-		return `${teamLabel} team's ${turn.type}.`
+		const teamLabel = turn.team === 'red' ? 'Red' : 'Blue';
+		return `${teamLabel} team's ${turn.type}.`;
 	}
 
 	function canSelectHero(heroId: string): boolean {
 		if (session == null) {
-			return false
+			return false;
 		}
-		const turn = getCurrentTurn(session)
+		const turn = getCurrentTurn(session);
 		if (turn == null) {
-			return false
+			return false;
 		}
-		if (session.pickedRed.includes(heroId) || session.pickedBlue.includes(heroId) || session.bannedHeroIds.includes(heroId)) {
-			return false
+		if (
+			session.pickedRed.includes(heroId) ||
+			session.pickedBlue.includes(heroId) ||
+			session.bannedHeroIds.includes(heroId)
+		) {
+			return false;
 		}
-		if (session.mode === "single-draft") {
-			return session.singleChoices.includes(heroId)
+		if (session.mode === 'single-draft') {
+			return session.singleChoices.includes(heroId);
 		}
-		return session.availableHeroIds.includes(heroId)
+		return session.availableHeroIds.includes(heroId);
 	}
 
 	function pickOrBan(heroId: string) {
 		if (session == null || !canSelectHero(heroId)) {
-			return
+			return;
 		}
 		const next: DraftSession = {
 			...session,
 			pickedRed: [...session.pickedRed],
 			pickedBlue: [...session.pickedBlue],
 			bannedHeroIds: [...session.bannedHeroIds],
-			singleOfferedHeroIds: [...session.singleOfferedHeroIds],
-		}
+			singleOfferedHeroIds: [...session.singleOfferedHeroIds]
+		};
 
-		const turn = getCurrentTurn(next)
+		const turn = getCurrentTurn(next);
 		if (turn == null) {
-			return
+			return;
 		}
 
-		if (turn.type === "ban") {
-			next.bannedHeroIds = [...next.bannedHeroIds, heroId]
-		} else if (turn.team === "red") {
-			next.pickedRed = [...next.pickedRed, heroId]
+		if (turn.type === 'ban') {
+			next.bannedHeroIds = [...next.bannedHeroIds, heroId];
+		} else if (turn.team === 'red') {
+			next.pickedRed = [...next.pickedRed, heroId];
 		} else {
-			next.pickedBlue = [...next.pickedBlue, heroId]
+			next.pickedBlue = [...next.pickedBlue, heroId];
 		}
 
-		next.turnIndex += 1
+		next.turnIndex += 1;
 
-		if (next.mode === "single-draft" && getCurrentTurn(next) != null) {
-			const alreadyOffered = new Set(next.singleOfferedHeroIds)
-			const remaining = remainingHeroesForSession(next).filter((hero) => !alreadyOffered.has(hero))
-			next.singleChoices = shuffle(remaining).slice(0, 3)
-			next.singleOfferedHeroIds = [...next.singleOfferedHeroIds, ...next.singleChoices]
-			next.singleRevealPending = true
+		if (next.mode === 'single-draft' && getCurrentTurn(next) != null) {
+			const alreadyOffered = new Set(next.singleOfferedHeroIds);
+			const remaining = remainingHeroesForSession(next).filter((hero) => !alreadyOffered.has(hero));
+			next.singleChoices = shuffle(remaining).slice(0, 3);
+			next.singleOfferedHeroIds = [...next.singleOfferedHeroIds, ...next.singleChoices];
+			next.singleRevealPending = true;
 		}
 
-		session = next
+		session = next;
 	}
 
 	function revealSingleChoices() {
-		if (session == null || session.mode !== "single-draft") {
-			return
+		if (session == null || session.mode !== 'single-draft') {
+			return;
 		}
-		session = { ...session, singleRevealPending: false }
+		session = { ...session, singleRevealPending: false };
 	}
 
-	function teamColorClass(color: "red" | "blue"): string {
-		if (color === "red") return "text-orange-400"
-		return "text-blue-400"
+	function teamColorClass(color: 'red' | 'blue'): string {
+		if (color === 'red') return 'text-orange-400';
+		return 'text-blue-400';
 	}
 
 	function buildAvailableHeroTextColors(draftSession: DraftSession | null): Record<string, string> {
-		const colors: Record<string, string> = {}
+		const colors: Record<string, string> = {};
 		for (const heroId of allHeroIds) {
-			colors[heroId] = "#ffffff"
+			colors[heroId] = '#ffffff';
 		}
 		if (draftSession == null) {
-			return colors
+			return colors;
 		}
 		for (const heroId of draftSession.pickedRed) {
-			colors[heroId] = "#fb923c"
+			colors[heroId] = '#fb923c';
 		}
 		for (const heroId of draftSession.pickedBlue) {
-			colors[heroId] = "#60a5fa"
+			colors[heroId] = '#60a5fa';
 		}
 		for (const heroId of draftSession.bannedHeroIds) {
-			colors[heroId] = "#6b7280"
+			colors[heroId] = '#6b7280';
 		}
-		return colors
+		return colors;
 	}
 
 	function isDraftFinished(draftSession: DraftSession | null): boolean {
 		if (draftSession == null) {
-			return false
+			return false;
 		}
-		return draftSession.pickedRed.length + draftSession.pickedBlue.length >= draftSession.players
+		return draftSession.pickedRed.length + draftSession.pickedBlue.length >= draftSession.players;
 	}
 
 	function getListHeroIds(draftSession: DraftSession | null): string[] {
 		if (draftSession == null) {
-			return []
+			return [];
 		}
-		if (draftSession.mode === "single-draft") {
-			return draftSession.singleChoices
+		if (draftSession.mode === 'single-draft') {
+			return draftSession.singleChoices;
 		}
-		return draftSession.availableHeroIds
+		return draftSession.availableHeroIds;
 	}
 
 	function syncShareParam(
-		screen: "setup" | "draft",
+		screen: 'setup' | 'draft',
 		draftSession: DraftSession | null,
 		config: DraftConfig,
-		currentUrl: URL,
+		currentUrl: URL
 	) {
 		if (!browser) {
-			return
+			return;
 		}
-		const current = new URL(currentUrl)
-		if (screen === "draft" && draftSession != null) {
-			const encoded = encodeShareState({ v: 1, config, session: draftSession })
-			if (current.searchParams.get("draft") !== encoded) {
-				current.searchParams.set("draft", encoded)
+		const current = new URL(currentUrl);
+		if (screen === 'draft' && draftSession != null) {
+			const encoded = encodeShareState({ v: 1, config, session: draftSession });
+			if (current.searchParams.get('draft') !== encoded) {
+				current.searchParams.set('draft', encoded);
 				goto(`${current.pathname}${current.search}${current.hash}`, {
 					replaceState: true,
 					noScroll: true,
-					keepFocus: true,
-				})
+					keepFocus: true
+				});
 			}
-			return
+			return;
 		}
-		if (current.searchParams.has("draft")) {
-			current.searchParams.delete("draft")
+		if (current.searchParams.has('draft')) {
+			current.searchParams.delete('draft');
 			goto(`${current.pathname}${current.search}${current.hash}`, {
 				replaceState: true,
 				noScroll: true,
-				keepFocus: true,
-			})
+				keepFocus: true
+			});
 		}
 	}
 
 	function repeatStars(count: number): number[] {
-		return Array.from({ length: count }, (_, i) => i)
+		return Array.from({ length: count }, (_, i) => i);
 	}
 
 	function heroLink(heroId: string): string {
-		return `/${heroId}`
+		return `/${heroId}`;
 	}
 </script>
 
@@ -654,7 +705,7 @@
 </svelte:head>
 
 <div class="max-w-6xl mx-auto px-3 md:mt-20 mt-16 mb-10 text-white">
-	{#if currentScreen === "setup"}
+	{#if currentScreen === 'setup'}
 		<div class="rounded-lg border border-dark-600 bg-dark-900/90 p-4 sm:p-6">
 			<h1 class="font-modesto text-3xl sm:text-4xl mb-4">Draft</h1>
 
@@ -668,7 +719,7 @@
 									type="radio"
 									name="team-size"
 									checked={setupConfig.teamSize === option}
-									on:change={() => updateConfig("teamSize", option)}
+									on:change={() => updateConfig('teamSize', option)}
 								/>
 								<span>{option}</span>
 							</label>
@@ -685,7 +736,7 @@
 									type="radio"
 									name="draft-system"
 									checked={setupConfig.draftSystem === option}
-									on:change={() => updateConfig("draftSystem", option)}
+									on:change={() => updateConfig('draftSystem', option)}
 								/>
 								<span>{DRAFT_SYSTEM_LABELS[option]}</span>
 							</label>
@@ -702,7 +753,7 @@
 									type="radio"
 									name="starting-team"
 									checked={setupConfig.startingTeam === option}
-									on:change={() => updateConfig("startingTeam", option)}
+									on:change={() => updateConfig('startingTeam', option)}
 								/>
 								<span>{STARTING_TEAM_LABELS[option]}</span>
 							</label>
@@ -718,7 +769,8 @@
 								<input
 									type="checkbox"
 									checked={setupConfig.enabledStars.includes(starCount)}
-									disabled={setupConfig.enabledStars.length === 1 && setupConfig.enabledStars.includes(starCount)}
+									disabled={setupConfig.enabledStars.length === 1 &&
+										setupConfig.enabledStars.includes(starCount)}
 									on:change={() => toggleStar(starCount)}
 								/>
 								<span class="inline-flex items-center gap-1">
@@ -739,7 +791,8 @@
 								<input
 									type="checkbox"
 									checked={setupConfig.enabledPacks.includes(pack)}
-									disabled={setupConfig.enabledPacks.length === 1 && setupConfig.enabledPacks.includes(pack)}
+									disabled={setupConfig.enabledPacks.length === 1 &&
+										setupConfig.enabledPacks.includes(pack)}
 									on:change={() => togglePack(pack)}
 								/>
 								<span>{getPackLabel(pack)}</span>
@@ -750,7 +803,9 @@
 
 				<div>
 					<p class="font-semibold mb-2">Enabled heroes</p>
-					<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-72 overflow-y-auto pr-1">
+					<div
+						class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-72 overflow-y-auto pr-1"
+					>
 						{#each configurableHeroIds as heroId (heroId)}
 							<label class="inline-flex items-center gap-2 cursor-pointer">
 								<input
@@ -766,7 +821,8 @@
 
 				{#if startDisabled}
 					<p class="text-amber-300">
-						Not enough heroes enabled! Add at least {missingHeroesCount} more to continue with the selected draft system.
+						Not enough heroes enabled! Add at least {missingHeroesCount} more to continue with the selected
+						draft system.
 					</p>
 				{/if}
 
@@ -783,15 +839,18 @@
 		</div>
 	{:else if session != null}
 		<div class="rounded-lg border border-dark-600 bg-dark-900/90 p-4 sm:p-6">
-			<button on:click={resetDraft} class="px-3 py-1.5 rounded bg-dark-700 hover:bg-dark-600 border border-dark-600 mb-4">
+			<button
+				on:click={resetDraft}
+				class="px-3 py-1.5 rounded bg-dark-700 hover:bg-dark-600 border border-dark-600 mb-4"
+			>
 				Reset
 			</button>
 
-			{#if session.mode !== "all-random" && promptText !== ""}
+			{#if session.mode !== 'all-random' && promptText !== ''}
 				<p class="font-semibold mb-3">{promptText}</p>
 			{/if}
 
-			{#if session.mode === "all-random"}
+			{#if session.mode === 'all-random'}
 				<div class="space-y-5">
 					<div>
 						<h2 class="font-semibold text-lg mb-2 text-orange-400">Red team</h2>
@@ -801,10 +860,22 @@
 									<p class="w-20 text-dark-300">Player {idx + 1}:</p>
 									<div class="min-w-0 flex-1">
 										<div class="hero-row">
-											<img src={getLogoImage(session.pickedRed[idx])} alt="" class="w-8 h-8 shrink-0" />
+											<img
+												src={getLogoImage(session.pickedRed[idx])}
+												alt=""
+												class="w-8 h-8 shrink-0"
+											/>
 											<div class="min-w-0">
-												<p class={`font-modesto text-xl leading-none truncate ${teamColorClass("red")}`}>{heroes[session.pickedRed[idx] as keyof typeof heroes].name}</p>
-												<p class={`font-modesto text-sm leading-none truncate ${teamColorClass("red")}`}>{heroes[session.pickedRed[idx] as keyof typeof heroes].title}</p>
+												<p
+													class={`font-modesto text-xl leading-none truncate ${teamColorClass('red')}`}
+												>
+													{heroes[session.pickedRed[idx] as keyof typeof heroes].name}
+												</p>
+												<p
+													class={`font-modesto text-sm leading-none truncate ${teamColorClass('red')}`}
+												>
+													{heroes[session.pickedRed[idx] as keyof typeof heroes].title}
+												</p>
 											</div>
 											<a
 												href={heroLink(session.pickedRed[idx])}
@@ -827,10 +898,22 @@
 									<p class="w-20 text-dark-300">Player {idx + 1}:</p>
 									<div class="min-w-0 flex-1">
 										<div class="hero-row">
-											<img src={getLogoImage(session.pickedBlue[idx])} alt="" class="w-8 h-8 shrink-0" />
+											<img
+												src={getLogoImage(session.pickedBlue[idx])}
+												alt=""
+												class="w-8 h-8 shrink-0"
+											/>
 											<div class="min-w-0">
-												<p class={`font-modesto text-xl leading-none truncate ${teamColorClass("blue")}`}>{heroes[session.pickedBlue[idx] as keyof typeof heroes].name}</p>
-												<p class={`font-modesto text-sm leading-none truncate ${teamColorClass("blue")}`}>{heroes[session.pickedBlue[idx] as keyof typeof heroes].title}</p>
+												<p
+													class={`font-modesto text-xl leading-none truncate ${teamColorClass('blue')}`}
+												>
+													{heroes[session.pickedBlue[idx] as keyof typeof heroes].name}
+												</p>
+												<p
+													class={`font-modesto text-sm leading-none truncate ${teamColorClass('blue')}`}
+												>
+													{heroes[session.pickedBlue[idx] as keyof typeof heroes].title}
+												</p>
 											</div>
 											<a
 												href={heroLink(session.pickedBlue[idx])}
@@ -848,9 +931,9 @@
 				</div>
 			{:else}
 				<div class="space-y-5">
-					{#if !(session.mode === "single-draft" && isDraftFinished(session))}
+					{#if !(session.mode === 'single-draft' && isDraftFinished(session))}
 						<div class="relative">
-							{#if session.mode === "single-draft" && session.singleRevealPending && !isDraftFinished(session)}
+							{#if session.mode === 'single-draft' && session.singleRevealPending && !isDraftFinished(session)}
 								<button
 									on:click={revealSingleChoices}
 									class="absolute inset-0 z-20 rounded border border-dark-500 bg-dark-900 text-2xl font-modesto tracking-wider"
@@ -869,11 +952,25 @@
 											>
 												<img src={getLogoImage(heroId)} alt="" class="w-10 h-10 shrink-0" />
 												<div class="min-w-0 text-left">
-													<p class="font-modesto text-xl leading-none truncate" style={`color: ${availableHeroTextColors[heroId] ?? "#ffffff"};`}>{heroes[heroId as keyof typeof heroes].name}</p>
-													<p class="font-modesto text-sm leading-none truncate" style={`color: ${availableHeroTextColors[heroId] ?? "#ffffff"};`}>{heroes[heroId as keyof typeof heroes].title}</p>
+													<p
+														class="font-modesto text-xl leading-none truncate"
+														style={`color: ${availableHeroTextColors[heroId] ?? '#ffffff'};`}
+													>
+														{heroes[heroId as keyof typeof heroes].name}
+													</p>
+													<p
+														class="font-modesto text-sm leading-none truncate"
+														style={`color: ${availableHeroTextColors[heroId] ?? '#ffffff'};`}
+													>
+														{heroes[heroId as keyof typeof heroes].title}
+													</p>
 												</div>
 											</button>
-											<a href={heroLink(heroId)} class="info-link" aria-label={`Open ${heroes[heroId as keyof typeof heroes].name} page`}>
+											<a
+												href={heroLink(heroId)}
+												class="info-link"
+												aria-label={`Open ${heroes[heroId as keyof typeof heroes].name} page`}
+											>
 												i
 											</a>
 										</div>
@@ -890,12 +987,24 @@
 								{#each Array.from({ length: session.playersPerTeam }, (_, i) => i) as idx (idx)}
 									<div class="flex items-center gap-3">
 										<p class="w-20 text-dark-300">Player {idx + 1}:</p>
-									{#if session.pickedRed[idx]}
+										{#if session.pickedRed[idx]}
 											<div class="hero-row flex-1">
-											<img src={getLogoImage(session.pickedRed[idx])} alt="" class="w-8 h-8 shrink-0" />
+												<img
+													src={getLogoImage(session.pickedRed[idx])}
+													alt=""
+													class="w-8 h-8 shrink-0"
+												/>
 												<div class="min-w-0">
-												<p class={`font-modesto text-xl leading-none truncate ${teamColorClass("red")}`}>{heroes[session.pickedRed[idx] as keyof typeof heroes].name}</p>
-												<p class={`font-modesto text-sm leading-none truncate ${teamColorClass("red")}`}>{heroes[session.pickedRed[idx] as keyof typeof heroes].title}</p>
+													<p
+														class={`font-modesto text-xl leading-none truncate ${teamColorClass('red')}`}
+													>
+														{heroes[session.pickedRed[idx] as keyof typeof heroes].name}
+													</p>
+													<p
+														class={`font-modesto text-sm leading-none truncate ${teamColorClass('red')}`}
+													>
+														{heroes[session.pickedRed[idx] as keyof typeof heroes].title}
+													</p>
 												</div>
 												<a
 													href={heroLink(session.pickedRed[idx])}
@@ -919,12 +1028,24 @@
 								{#each Array.from({ length: session.playersPerTeam }, (_, i) => i) as idx (idx)}
 									<div class="flex items-center gap-3">
 										<p class="w-20 text-dark-300">Player {idx + 1}:</p>
-									{#if session.pickedBlue[idx]}
+										{#if session.pickedBlue[idx]}
 											<div class="hero-row flex-1">
-											<img src={getLogoImage(session.pickedBlue[idx])} alt="" class="w-8 h-8 shrink-0" />
+												<img
+													src={getLogoImage(session.pickedBlue[idx])}
+													alt=""
+													class="w-8 h-8 shrink-0"
+												/>
 												<div class="min-w-0">
-												<p class={`font-modesto text-xl leading-none truncate ${teamColorClass("blue")}`}>{heroes[session.pickedBlue[idx] as keyof typeof heroes].name}</p>
-												<p class={`font-modesto text-sm leading-none truncate ${teamColorClass("blue")}`}>{heroes[session.pickedBlue[idx] as keyof typeof heroes].title}</p>
+													<p
+														class={`font-modesto text-xl leading-none truncate ${teamColorClass('blue')}`}
+													>
+														{heroes[session.pickedBlue[idx] as keyof typeof heroes].name}
+													</p>
+													<p
+														class={`font-modesto text-sm leading-none truncate ${teamColorClass('blue')}`}
+													>
+														{heroes[session.pickedBlue[idx] as keyof typeof heroes].title}
+													</p>
 												</div>
 												<a
 													href={heroLink(session.pickedBlue[idx])}
@@ -943,7 +1064,7 @@
 						</div>
 					</div>
 
-					{#if session.mode === "pick-ban"}
+					{#if session.mode === 'pick-ban'}
 						<div>
 							<h2 class="font-semibold text-lg mb-2 text-dark-300">Banned heroes</h2>
 							{#if session.bannedHeroIds.length === 0}
@@ -954,10 +1075,18 @@
 										<li class="hero-row">
 											<img src={getLogoImage(heroId)} alt="" class="w-8 h-8 shrink-0" />
 											<div class="min-w-0">
-												<p class="font-modesto text-xl leading-none text-dark-500 truncate">{heroes[heroId as keyof typeof heroes].name}</p>
-												<p class="font-modesto text-sm leading-none text-dark-500 truncate">{heroes[heroId as keyof typeof heroes].title}</p>
+												<p class="font-modesto text-xl leading-none text-dark-500 truncate">
+													{heroes[heroId as keyof typeof heroes].name}
+												</p>
+												<p class="font-modesto text-sm leading-none text-dark-500 truncate">
+													{heroes[heroId as keyof typeof heroes].title}
+												</p>
 											</div>
-											<a href={heroLink(heroId)} class="info-link" aria-label={`Open ${heroes[heroId as keyof typeof heroes].name} page`}>
+											<a
+												href={heroLink(heroId)}
+												class="info-link"
+												aria-label={`Open ${heroes[heroId as keyof typeof heroes].name} page`}
+											>
 												i
 											</a>
 										</li>
@@ -968,7 +1097,8 @@
 					{/if}
 
 					<p class="text-dark-300">
-						You can send the link to this page to your opponent once it's their turn to make a decision. Ask them to send the new link back when they are done.
+						You can send the link to this page to your opponent once it's their turn to make a
+						decision. Ask them to send the new link back when they are done.
 					</p>
 				</div>
 			{/if}
@@ -978,12 +1108,12 @@
 
 <style>
 	.font-modesto {
-		font-family: "Modesto Poster", serif;
+		font-family: 'Modesto Poster', serif;
 	}
 
 	@font-face {
-		font-family: "Modesto Poster";
-		src: url("../../lib/fonts/modesto_poster.woff") format("woff");
+		font-family: 'Modesto Poster';
+		src: url('../../lib/fonts/modesto_poster.woff') format('woff');
 	}
 
 	.hero-row {

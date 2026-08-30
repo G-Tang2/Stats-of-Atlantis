@@ -53,9 +53,13 @@ export function updateCanvas(
 	descriptionFontSizeAdjustment = descriptionLayout.longestLineWidth >= 1000 ? -2 : 0;
 	const hasSecondaryAttack = secondaryAttackValue !== null;
 	const hasSecondaryMovement = color != Color.SILVER && secondaryMovementValue !== 0;
-	const hasSecondaryDefense = primaryActionType != Type.DEFENSE && primaryActionType != Type.DEFENSE_SKILL;
+	const hasSecondaryDefense =
+		primaryActionType != Type.DEFENSE && primaryActionType != Type.DEFENSE_SKILL;
 	const secondaryBannerOffset =
-		hasSecondaryAttack && hasSecondaryMovement && hasSecondaryDefense && primaryActionType != Type.MOVEMENT
+		hasSecondaryAttack &&
+		hasSecondaryMovement &&
+		hasSecondaryDefense &&
+		primaryActionType != Type.MOVEMENT
 			? 50
 			: 0;
 	context.font = '49px Arial';
@@ -76,7 +80,7 @@ export function updateCanvas(
 				color,
 				level,
 				Stat.ATTACK,
-				attackStat,
+				attackStat
 			);
 		}
 
@@ -93,7 +97,7 @@ export function updateCanvas(
 					color,
 					level,
 					Stat.DEFENSE,
-					defenseStat,
+					defenseStat
 				);
 			}
 			if (hasSecondaryAttack) {
@@ -114,7 +118,7 @@ export function updateCanvas(
 				color,
 				level,
 				Stat.MOVEMENT,
-				movementStat,
+				movementStat
 			);
 			if (hasSecondaryAttack) {
 				addSecondaryAttack(attackInset);
@@ -131,7 +135,7 @@ export function updateCanvas(
 				color,
 				level,
 				Stat.DEFENSE,
-				defenseStat,
+				defenseStat
 			);
 			if (hasSecondaryAttack) {
 				addSecondaryAttack(attackInset);
@@ -149,7 +153,7 @@ export function updateCanvas(
 				color,
 				level,
 				Stat.MOVEMENT,
-				movementStat,
+				movementStat
 			);
 			addSecondaryValue(
 				context,
@@ -161,7 +165,7 @@ export function updateCanvas(
 				color,
 				level,
 				Stat.DEFENSE,
-				defenseStat,
+				defenseStat
 			);
 			if (hasSecondaryAttack) {
 				addSecondaryAttack(attackInset);
@@ -186,7 +190,7 @@ export function updateCanvas(
 				color,
 				level,
 				Stat.DEFENSE,
-				defenseStat,
+				defenseStat
 			);
 		}
 		if (hasSecondaryAttack) {
@@ -201,7 +205,7 @@ export function updateCanvas(
 				color,
 				level,
 				Stat.ATTACK,
-				attackStat,
+				attackStat
 			);
 		}
 	}
@@ -853,325 +857,473 @@ import {
 } from './states';
 
 export const images: Map<string, HTMLImageElement> = new Map();
-const baseImageModules = import.meta.glob("./lib/images/*.png", { eager: true, import: "default" }) as Record<string, string>
-const cardImageModules = import.meta.glob("./lib/images/cards/*/*.webp", { eager: true, import: "default" }) as Record<string, string>
-let cardDescriptionIndent = 490
-let descriptionFontSizeAdjustment = 0
+const baseImageModules = import.meta.glob('./lib/images/*.png', {
+	eager: true,
+	import: 'default'
+}) as Record<string, string>;
+const cardImageModules = import.meta.glob('./lib/images/cards/*/*.webp', {
+	eager: true,
+	import: 'default'
+}) as Record<string, string>;
+let cardDescriptionIndent = 490;
+let descriptionFontSizeAdjustment = 0;
 
 export function preloadImages() {
-  return Promise.all(
-    imageNames.map(async (imageName: string) => {
-      const path = baseImageModules[`./lib/images/${imageName}.png`]
-      if (path == null) {
-        return
-      }
-      const image = new Image()
-      image.src = path
-      images.set(imageName, image)
-      await new Promise(resolve => image.onload = resolve)
-    })
-  )
+	return Promise.all(
+		imageNames.map(async (imageName: string) => {
+			const path = baseImageModules[`./lib/images/${imageName}.png`];
+			if (path == null) {
+				return;
+			}
+			const image = new Image();
+			image.src = path;
+			images.set(imageName, image);
+			await new Promise((resolve) => (image.onload = resolve));
+		})
+	);
 }
 
 export async function importCardImage(hero: string, card: string) {
-	const path = cardImageModules[`./lib/images/cards/${hero}/${card}.webp`]
+	const path = cardImageModules[`./lib/images/cards/${hero}/${card}.webp`];
 	if (path == null) {
-		return
+		return;
 	}
-	const image = new Image()
-	image.src = path
-	images.set(card, image)
-	return await new Promise(resolve => image.onload = resolve)
+	const image = new Image();
+	image.src = path;
+	images.set(card, image);
+	return await new Promise((resolve) => (image.onload = resolve));
 }
 
 function clear(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D): void {
-  context.clearRect(0, 0, canvas.width, canvas.height)
+	context.clearRect(0, 0, canvas.width, canvas.height);
 }
 
 function addImage(context: CanvasRenderingContext2D, name: string, x: number, y: number): void {
-  context.drawImage(<CanvasImageSource>images.get(name), x, y)
+	context.drawImage(<CanvasImageSource>images.get(name), x, y);
 }
 
 function addEmoji(context: CanvasRenderingContext2D, name: string, x: number, y: number): void {
-  context.drawImage(<CanvasImageSource>images.get(name), x, y, 64 * (<HTMLImageElement>images.get(name)).width / (<HTMLImageElement>images.get(name)).height, 64)
+	context.drawImage(
+		<CanvasImageSource>images.get(name),
+		x,
+		y,
+		(64 * (<HTMLImageElement>images.get(name)).width) / (<HTMLImageElement>images.get(name)).height,
+		64
+	);
 }
 
-function addCustomEmoji(context: CanvasRenderingContext2D, customEmoji: Array<[string, HTMLImageElement]>, name: string, x: number, y: number): void {
-  const img = customEmoji.find(item => item[0] == name)![1]
-  context.drawImage(img, x, y, 64 * img.width / img.height, 64)
+function addCustomEmoji(
+	context: CanvasRenderingContext2D,
+	customEmoji: Array<[string, HTMLImageElement]>,
+	name: string,
+	x: number,
+	y: number
+): void {
+	const img = customEmoji.find((item) => item[0] == name)![1];
+	context.drawImage(img, x, y, (64 * img.width) / img.height, 64);
 }
 
-function addCardDescription(context: CanvasRenderingContext2D, customEmoji: Array<[string, HTMLImageElement]>, text: string, x: number, y: number): void {
-  if (text == "---") {
-    context.beginPath()
-    context.moveTo(x - 381, y - 11)
-    context.lineTo(x + 381, y - 11)
-    context.lineWidth = 2
-    context.stroke()
-  } else if (text.startsWith(">>")) {
-    addTextWithBold(context, customEmoji, "•  " + text.substring(2), x - cardDescriptionIndent, y, true)
-  } else if (text.startsWith(">")) {
-    addTextWithBold(context, customEmoji, text.substring(1), x - (cardDescriptionIndent - 45), y, true)
-  } else
-    addTextWithBold(context, customEmoji, text, x, y)
+function addCardDescription(
+	context: CanvasRenderingContext2D,
+	customEmoji: Array<[string, HTMLImageElement]>,
+	text: string,
+	x: number,
+	y: number
+): void {
+	if (text == '---') {
+		context.beginPath();
+		context.moveTo(x - 381, y - 11);
+		context.lineTo(x + 381, y - 11);
+		context.lineWidth = 2;
+		context.stroke();
+	} else if (text.startsWith('>>')) {
+		addTextWithBold(
+			context,
+			customEmoji,
+			'•  ' + text.substring(2),
+			x - cardDescriptionIndent,
+			y,
+			true
+		);
+	} else if (text.startsWith('>')) {
+		addTextWithBold(
+			context,
+			customEmoji,
+			text.substring(1),
+			x - (cardDescriptionIndent - 45),
+			y,
+			true
+		);
+	} else addTextWithBold(context, customEmoji, text, x, y);
 }
 
-type RichTextSegment = { type: "text", value: string, bold: boolean, italic: boolean } | { type: "emoji", value: string }
+type RichTextSegment =
+	| { type: 'text'; value: string; bold: boolean; italic: boolean }
+	| { type: 'emoji'; value: string };
 
-function getDescriptionMaxLineWidth(context: CanvasRenderingContext2D, descriptionLines: string[], fontSizeAdjustment: number): number {
-  let longestLineWidth = 0
+function getDescriptionMaxLineWidth(
+	context: CanvasRenderingContext2D,
+	descriptionLines: string[],
+	fontSizeAdjustment: number
+): number {
+	let longestLineWidth = 0;
 
-  descriptionLines.forEach(line => {
-    if (line.startsWith(">>")) {
-      longestLineWidth = Math.max(longestLineWidth, getRichTextWidth(context, "•  " + line.substring(2), fontSizeAdjustment))
-    } else if (line.startsWith(">")) {
-      longestLineWidth = Math.max(longestLineWidth, getRichTextWidth(context, line.substring(1), fontSizeAdjustment) + 45)
-    }
-  })
+	descriptionLines.forEach((line) => {
+		if (line.startsWith('>>')) {
+			longestLineWidth = Math.max(
+				longestLineWidth,
+				getRichTextWidth(context, '•  ' + line.substring(2), fontSizeAdjustment)
+			);
+		} else if (line.startsWith('>')) {
+			longestLineWidth = Math.max(
+				longestLineWidth,
+				getRichTextWidth(context, line.substring(1), fontSizeAdjustment) + 45
+			);
+		}
+	});
 
-  return longestLineWidth
+	return longestLineWidth;
 }
 
-function getCardDescriptionLayout(context: CanvasRenderingContext2D, descriptionLines: string[]): { indent: number, longestLineWidth: number } {
-  const longestLineWidth = getDescriptionMaxLineWidth(context, descriptionLines, 0)
-  const usesSmallDescriptionFont = longestLineWidth >= 1000
-  const indentationWidth = usesSmallDescriptionFont
-    ? getDescriptionMaxLineWidth(context, descriptionLines, -2)
-    : longestLineWidth
+function getCardDescriptionLayout(
+	context: CanvasRenderingContext2D,
+	descriptionLines: string[]
+): { indent: number; longestLineWidth: number } {
+	const longestLineWidth = getDescriptionMaxLineWidth(context, descriptionLines, 0);
+	const usesSmallDescriptionFont = longestLineWidth >= 1000;
+	const indentationWidth = usesSmallDescriptionFont
+		? getDescriptionMaxLineWidth(context, descriptionLines, -2)
+		: longestLineWidth;
 
-  return {
+	return {
 		indent: indentationWidth > 980 ? indentationWidth / 2 : 490,
 		longestLineWidth
-	}
+	};
 }
 
 function parseRichTextSegments(text: string): RichTextSegment[] {
-  const segments: RichTextSegment[] = []
-  let isBold = false
-  let isItalic = false
-  let index = 0
-  let buffer = ""
+	const segments: RichTextSegment[] = [];
+	let isBold = false;
+	let isItalic = false;
+	let index = 0;
+	let buffer = '';
 
-  const flushBuffer = () => {
-    if (buffer.length > 0) {
-      segments.push({ type: "text", value: buffer, bold: isBold, italic: isItalic })
-      buffer = ""
-    }
-  }
+	const flushBuffer = () => {
+		if (buffer.length > 0) {
+			segments.push({ type: 'text', value: buffer, bold: isBold, italic: isItalic });
+			buffer = '';
+		}
+	};
 
-  while (index < text.length) {
-    if (text.startsWith("**", index)) {
-      flushBuffer()
-      isBold = !isBold
-      index += 2
-      continue
-    }
-    if (text[index] == "~") {
-      flushBuffer()
-      isItalic = !isItalic
-      index += 1
-      continue
-    }
-    if (text.startsWith("::", index)) {
-      const closingIndex = text.indexOf("::", index + 2)
-      if (closingIndex != -1) {
-        flushBuffer()
-        segments.push({ type: "emoji", value: text.slice(index + 2, closingIndex) })
-        index = closingIndex + 2
-        continue
-      }
-    }
-    buffer += text[index]
-    index += 1
-  }
-  flushBuffer()
+	while (index < text.length) {
+		if (text.startsWith('**', index)) {
+			flushBuffer();
+			isBold = !isBold;
+			index += 2;
+			continue;
+		}
+		if (text[index] == '~') {
+			flushBuffer();
+			isItalic = !isItalic;
+			index += 1;
+			continue;
+		}
+		if (text.startsWith('::', index)) {
+			const closingIndex = text.indexOf('::', index + 2);
+			if (closingIndex != -1) {
+				flushBuffer();
+				segments.push({ type: 'emoji', value: text.slice(index + 2, closingIndex) });
+				index = closingIndex + 2;
+				continue;
+			}
+		}
+		buffer += text[index];
+		index += 1;
+	}
+	flushBuffer();
 
-  return segments
+	return segments;
 }
 
-function getRichTextSegmentFont(bold: boolean, italic: boolean, fontSizeAdjustment: number = descriptionFontSizeAdjustment): string {
-  const baseSize = Math.max(1, 49 + fontSizeAdjustment)
-  const italicSize = Math.max(1, 36 + fontSizeAdjustment)
-  if (bold && italic)
-    return `italic bold ${italicSize}px Arial`
-  if (bold)
-    return `bold ${baseSize}px Arial`
-  if (italic)
-    return `italic ${italicSize}px Arial`
-  return `${baseSize}px Arial`
+function getRichTextSegmentFont(
+	bold: boolean,
+	italic: boolean,
+	fontSizeAdjustment: number = descriptionFontSizeAdjustment
+): string {
+	const baseSize = Math.max(1, 49 + fontSizeAdjustment);
+	const italicSize = Math.max(1, 36 + fontSizeAdjustment);
+	if (bold && italic) return `italic bold ${italicSize}px Arial`;
+	if (bold) return `bold ${baseSize}px Arial`;
+	if (italic) return `italic ${italicSize}px Arial`;
+	return `${baseSize}px Arial`;
 }
 
-function getRichTextWidth(context: CanvasRenderingContext2D, text: string, fontSizeAdjustment: number = descriptionFontSizeAdjustment): number {
-  const segments = parseRichTextSegments(text)
-  return segments.reduce((sum, segment) => {
-    if (segment.type == "emoji")
-      return sum + 64
-    context.font = getRichTextSegmentFont(segment.bold, segment.italic, fontSizeAdjustment)
-    return sum + context.measureText(segment.value).width
-  }, 0)
+function getRichTextWidth(
+	context: CanvasRenderingContext2D,
+	text: string,
+	fontSizeAdjustment: number = descriptionFontSizeAdjustment
+): number {
+	const segments = parseRichTextSegments(text);
+	return segments.reduce((sum, segment) => {
+		if (segment.type == 'emoji') return sum + 64;
+		context.font = getRichTextSegmentFont(segment.bold, segment.italic, fontSizeAdjustment);
+		return sum + context.measureText(segment.value).width;
+	}, 0);
 }
 
-function addTextWithBold(context: CanvasRenderingContext2D, customEmoji: Array<[string, HTMLImageElement]>, text: string, x: number, y: number, left: boolean = false): void {
-  context.textAlign = "left"
-  const segments = parseRichTextSegments(text)
+function addTextWithBold(
+	context: CanvasRenderingContext2D,
+	customEmoji: Array<[string, HTMLImageElement]>,
+	text: string,
+	x: number,
+	y: number,
+	left: boolean = false
+): void {
+	context.textAlign = 'left';
+	const segments = parseRichTextSegments(text);
 
-  const fullTextWidth = segments.reduce((sum, segment) => {
-    if (segment.type == "emoji")
-      return sum + 64
-    context.font = getRichTextSegmentFont(segment.bold, segment.italic)
-    return sum + context.measureText(segment.value).width
-  }, 0)
+	const fullTextWidth = segments.reduce((sum, segment) => {
+		if (segment.type == 'emoji') return sum + 64;
+		context.font = getRichTextSegmentFont(segment.bold, segment.italic);
+		return sum + context.measureText(segment.value).width;
+	}, 0);
 
-  let indent = 0
-  segments.forEach(segment => {
-    if (segment.type == "emoji") {
-      if (defaultEmoji.includes(segment.value))
-        addEmoji(context, segment.value, x - (left ? 0 : (fullTextWidth / 2)) + indent, y - 50)
-      if (customEmoji.find(item => item[0] == segment.value))
-        addCustomEmoji(context, customEmoji, segment.value, x - (left ? 0 : (fullTextWidth / 2)) + indent, y - 50)
-      indent += 64
-    } else {
-      context.font = getRichTextSegmentFont(segment.bold, segment.italic)
-      const partWidth = context.measureText(segment.value).width
-      context.fillText(segment.value, x - (left ? 0 : (fullTextWidth / 2)) + indent, y)
-      indent += partWidth
-    }
-  })
-  context.textAlign = "center"
+	let indent = 0;
+	segments.forEach((segment) => {
+		if (segment.type == 'emoji') {
+			if (defaultEmoji.includes(segment.value))
+				addEmoji(context, segment.value, x - (left ? 0 : fullTextWidth / 2) + indent, y - 50);
+			if (customEmoji.find((item) => item[0] == segment.value))
+				addCustomEmoji(
+					context,
+					customEmoji,
+					segment.value,
+					x - (left ? 0 : fullTextWidth / 2) + indent,
+					y - 50
+				);
+			indent += 64;
+		} else {
+			context.font = getRichTextSegmentFont(segment.bold, segment.italic);
+			const partWidth = context.measureText(segment.value).width;
+			context.fillText(segment.value, x - (left ? 0 : fullTextWidth / 2) + indent, y);
+			indent += partWidth;
+		}
+	});
+	context.textAlign = 'center';
 }
 
 function addCardType(context: CanvasRenderingContext2D, text: string, x: number, y: number): void {
-  addOutlinedText(context, text, x, y, 54, 6, 604)
+	addOutlinedText(context, text, x, y, 54, 6, 604);
 }
 
-function addOutlinedText(context: CanvasRenderingContext2D, text: string, x: number, y: number, fontSize: number, outlineSize: number, widthLimit?: number) {
-  context.font = `${fontSize}px Modesto Poster`
-  context.lineWidth = outlineSize
-  context.strokeText(text, x, y, widthLimit)
-  context.fillStyle = "white"
-  context.fillText(text, x, y, widthLimit)
-  context.fillStyle = "black"
+function addOutlinedText(
+	context: CanvasRenderingContext2D,
+	text: string,
+	x: number,
+	y: number,
+	fontSize: number,
+	outlineSize: number,
+	widthLimit?: number
+) {
+	context.font = `${fontSize}px Modesto Poster`;
+	context.lineWidth = outlineSize;
+	context.strokeText(text, x, y, widthLimit);
+	context.fillStyle = 'white';
+	context.fillText(text, x, y, widthLimit);
+	context.fillStyle = 'black';
 }
 
 function addExtraMarker(context: CanvasRenderingContext2D) {
-	const previousAlign = context.textAlign
-	context.textAlign = "center"
-	addOutlinedText(context, ">", 1060, 150, 90, 8)
-	context.textAlign = previousAlign
+	const previousAlign = context.textAlign;
+	context.textAlign = 'center';
+	addOutlinedText(context, '>', 1060, 150, 90, 8);
+	context.textAlign = previousAlign;
 }
 
-function addTitle(context: CanvasRenderingContext2D, text: string, x: number, y: number, widthLimit?: number) {
-  context.textAlign = "center"
-  context.font = "66px Modesto Poster"
-  context.fillText(text, x, y, widthLimit)
+function addTitle(
+	context: CanvasRenderingContext2D,
+	text: string,
+	x: number,
+	y: number,
+	widthLimit?: number
+) {
+	context.textAlign = 'center';
+	context.font = '66px Modesto Poster';
+	context.fillText(text, x, y, widthLimit);
 }
 
-function addInitiative(context: CanvasRenderingContext2D, value: number, x: number, y: number, bonus: number, showNumbers: boolean, color: Color, level: string, initiativeStat: number) {
-  if (showNumbers || color == Color.SILVER)
-    addSquishedOutlinedText(context, value.toString(), x, y, 197, 14, 0.92, false, bonus)
-  else {
-    const supposedValue = cardStats.get(color)!.get(Stat.INITIATIVE)!.get(level)![initiativeStat - 1]
-    const difference = value - supposedValue
-    let symbol = ""
-    if (difference == 1) symbol = "›"
-    if (difference > 1) symbol = "»"
-    if (difference == -1) symbol = "‹"
-    if (difference < -1) symbol = "«"
-    addSquishedOutlinedText(context, symbol, x, y + 25, 296, 14, 0.92, false, bonus, false)
-  }
-}
-
-function addModifierValue(context: CanvasRenderingContext2D, value: number, x: number, y: number, bonus: number = 0): number {
-	return addSquishedOutlinedText(context, value.toString(), x, y, 156, 14, 0.875, false, bonus)
-}
-
-function addBlockValue(context: CanvasRenderingContext2D, value: string, x: number, y: number, bonus: number = 0): number {
-	return addSquishedOutlinedText(context, value, x, y, 156, 14, 0.875, false, bonus)
-}
-
-function addPrimaryValue(context: CanvasRenderingContext2D, value: number, x: number, y: number, bonus: number = 0, showNumbers: boolean, color: Color, level: string, stat: Stat, statNumber: number): number {
-	if (showNumbers)
-  	return addSquishedOutlinedText(context, value.toString(), x, y, 156, 14, 0.875, false, bonus)
+function addInitiative(
+	context: CanvasRenderingContext2D,
+	value: number,
+	x: number,
+	y: number,
+	bonus: number,
+	showNumbers: boolean,
+	color: Color,
+	level: string,
+	initiativeStat: number
+) {
+	if (showNumbers || color == Color.SILVER)
+		addSquishedOutlinedText(context, value.toString(), x, y, 197, 14, 0.92, false, bonus);
 	else {
-		const supposedValue = cardStats.get(color)!.get(stat)!.get(level)![statNumber - 1]
-		const difference = value - supposedValue
-		let symbol = ""
-		if (difference == 1) symbol = "›"
-		if (difference > 1) symbol = "»"
-		if (difference == -1) symbol = "‹"
-		if (difference < -1) symbol = "«"
-		return addSquishedOutlinedText(context, symbol, x, y + 18, 244, 14, 0.875, false, bonus, false)
+		const supposedValue = cardStats.get(color)!.get(Stat.INITIATIVE)!.get(level)![
+			initiativeStat - 1
+		];
+		const difference = value - supposedValue;
+		let symbol = '';
+		if (difference == 1) symbol = '›';
+		if (difference > 1) symbol = '»';
+		if (difference == -1) symbol = '‹';
+		if (difference < -1) symbol = '«';
+		addSquishedOutlinedText(context, symbol, x, y + 25, 296, 14, 0.92, false, bonus, false);
+	}
+}
+
+function addModifierValue(
+	context: CanvasRenderingContext2D,
+	value: number,
+	x: number,
+	y: number,
+	bonus: number = 0
+): number {
+	return addSquishedOutlinedText(context, value.toString(), x, y, 156, 14, 0.875, false, bonus);
+}
+
+function addBlockValue(
+	context: CanvasRenderingContext2D,
+	value: string,
+	x: number,
+	y: number,
+	bonus: number = 0
+): number {
+	return addSquishedOutlinedText(context, value, x, y, 156, 14, 0.875, false, bonus);
+}
+
+function addPrimaryValue(
+	context: CanvasRenderingContext2D,
+	value: number,
+	x: number,
+	y: number,
+	bonus: number = 0,
+	showNumbers: boolean,
+	color: Color,
+	level: string,
+	stat: Stat,
+	statNumber: number
+): number {
+	if (showNumbers)
+		return addSquishedOutlinedText(context, value.toString(), x, y, 156, 14, 0.875, false, bonus);
+	else {
+		const supposedValue = cardStats.get(color)!.get(stat)!.get(level)![statNumber - 1];
+		const difference = value - supposedValue;
+		let symbol = '';
+		if (difference == 1) symbol = '›';
+		if (difference > 1) symbol = '»';
+		if (difference == -1) symbol = '‹';
+		if (difference < -1) symbol = '«';
+		return addSquishedOutlinedText(context, symbol, x, y + 18, 244, 14, 0.875, false, bonus, false);
 	}
 }
 
 function addSign(context: CanvasRenderingContext2D, text: string, x: number, y: number) {
-  addSquishedOutlinedText(context, text, x, y, 156, 14, 0.875, true)
+	addSquishedOutlinedText(context, text, x, y, 156, 14, 0.875, true);
 }
 
-function addSecondaryValue(context: CanvasRenderingContext2D, value: number, x: number, y: number, bonus: number = 0, showNumbers: boolean, color: Color, level: string, stat: Stat, statNumber: number) {
+function addSecondaryValue(
+	context: CanvasRenderingContext2D,
+	value: number,
+	x: number,
+	y: number,
+	bonus: number = 0,
+	showNumbers: boolean,
+	color: Color,
+	level: string,
+	stat: Stat,
+	statNumber: number
+) {
 	if (showNumbers)
-  	addSquishedOutlinedText(context, value.toString(), x, y, 136, 14, 0.875, false, bonus)
+		addSquishedOutlinedText(context, value.toString(), x, y, 136, 14, 0.875, false, bonus);
 	else {
-		const supposedValue = cardStats.get(color)!.get(stat)!.get(level)![statNumber - 1]
-		const difference = value - supposedValue
-		let symbol = ""
-		if (difference == 1) symbol = "›"
-		if (difference > 1) symbol = "»"
-		if (difference == -1) symbol = "‹"
-		if (difference < -1) symbol = "«"
-		return addSquishedOutlinedText(context, symbol, x, y + 10, 204, 14, 0.875, false, bonus, false)
+		const supposedValue = cardStats.get(color)!.get(stat)!.get(level)![statNumber - 1];
+		const difference = value - supposedValue;
+		let symbol = '';
+		if (difference == 1) symbol = '›';
+		if (difference > 1) symbol = '»';
+		if (difference == -1) symbol = '‹';
+		if (difference < -1) symbol = '«';
+		return addSquishedOutlinedText(context, symbol, x, y + 10, 204, 14, 0.875, false, bonus, false);
 	}
 }
 
 function addSquishedOutlinedText(
-  context: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  fontSize: number,
-  outlineSize: number,
-  squishness: number,
-  left: boolean = false,
-  bonus: number = 0,
-	showNumbers: boolean = true,
+	context: CanvasRenderingContext2D,
+	text: string,
+	x: number,
+	y: number,
+	fontSize: number,
+	outlineSize: number,
+	squishness: number,
+	left: boolean = false,
+	bonus: number = 0,
+	showNumbers: boolean = true
 ): number {
-  const tempCanvas = document.createElement('canvas')
-  tempCanvas.width = 400
-  tempCanvas.height = 400
-  const tempContext = tempCanvas.getContext('2d')!
-  tempContext.textAlign = left ? "left" : "center"
-  tempContext.font = `${fontSize}px Modesto Poster`
-  tempContext.lineWidth = outlineSize
-  tempContext.strokeText(text, 200, 200)
-  switch (bonus) {
-    case 0:
-      tempContext.fillStyle = "white"
-      break
-    case 1:
-      tempContext.fillStyle = "palegreen"
-      break
-    case 2:
-      tempContext.fillStyle = "powderblue"
-      break
-    case 3:
-      tempContext.fillStyle = "plum"
-      break
-  }
-  tempContext.fillText(text, 200, 200)
-  tempContext.fillStyle = "black"
+	const tempCanvas = document.createElement('canvas');
+	tempCanvas.width = 400;
+	tempCanvas.height = 400;
+	const tempContext = tempCanvas.getContext('2d')!;
+	tempContext.textAlign = left ? 'left' : 'center';
+	tempContext.font = `${fontSize}px Modesto Poster`;
+	tempContext.lineWidth = outlineSize;
+	tempContext.strokeText(text, 200, 200);
+	switch (bonus) {
+		case 0:
+			tempContext.fillStyle = 'white';
+			break;
+		case 1:
+			tempContext.fillStyle = 'palegreen';
+			break;
+		case 2:
+			tempContext.fillStyle = 'powderblue';
+			break;
+		case 3:
+			tempContext.fillStyle = 'plum';
+			break;
+	}
+	tempContext.fillText(text, 200, 200);
+	tempContext.fillStyle = 'black';
 
 	if (!showNumbers) {
-		const tempCanvas2 = document.createElement('canvas')
-		tempCanvas2.width = 400
-		tempCanvas2.height = 400
-		const tempContext2 = tempCanvas2.getContext('2d')!
-		tempContext2.rotate(-Math.PI / 2)
-		tempContext2.drawImage(tempCanvas, -400, 0)
+		const tempCanvas2 = document.createElement('canvas');
+		tempCanvas2.width = 400;
+		tempCanvas2.height = 400;
+		const tempContext2 = tempCanvas2.getContext('2d')!;
+		tempContext2.rotate(-Math.PI / 2);
+		tempContext2.drawImage(tempCanvas, -400, 0);
 
-		context.drawImage(tempCanvas2, 0, 0, 400, 400, x - 200 + 0.3 * fontSize, y - 200 - 0.3 * fontSize, 400, 400)
-		return fontSize * 0.4
+		context.drawImage(
+			tempCanvas2,
+			0,
+			0,
+			400,
+			400,
+			x - 200 + 0.3 * fontSize,
+			y - 200 - 0.3 * fontSize,
+			400,
+			400
+		);
+		return fontSize * 0.4;
 	} else {
-		context.drawImage(tempCanvas, 0, 0, 400, 400, x - 200 * squishness, y - 200, 400 * squishness, 400)
-		return tempContext.measureText(text).width * squishness
+		context.drawImage(
+			tempCanvas,
+			0,
+			0,
+			400,
+			400,
+			x - 200 * squishness,
+			y - 200,
+			400 * squishness,
+			400
+		);
+		return tempContext.measureText(text).width * squishness;
 	}
 }
