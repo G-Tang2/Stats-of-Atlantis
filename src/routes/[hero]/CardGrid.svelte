@@ -572,7 +572,7 @@
     }
   }
 
-  let showNumbers = browser ? localStorage.getItem(SHOW_NUMBERS_STORAGE_KEY) === "true" : false
+  let showNumbers = browser ? localStorage.getItem(SHOW_NUMBERS_STORAGE_KEY) !== "false" : false
   $: if (browser) {
     localStorage.setItem(SHOW_NUMBERS_STORAGE_KEY, `${showNumbers}`)
   }
